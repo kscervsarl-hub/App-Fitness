@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#090c11" />
+    <meta name="description" content="Suivi personnel de l'entraînement, de la nutrition, de la supplémentation et de la progression physique." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="FitTrack" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>FitTrack</title>
+    <script>
+      // Applique le thème enregistré avant le premier rendu (évite un flash blanc).
+      try {
+        var s = JSON.parse(localStorage.getItem('fittrack:settings:v1') || '{}');
+        var t = s.theme === 'light' ? 'light' : s.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>FitTrack nécessite JavaScript pour fonctionner.</noscript>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

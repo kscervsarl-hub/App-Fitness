@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { createDefaultPlans, createDefaultSettings } from './defaults';
+import { buildBackupExport, buildPlanExport, detectImportMode, parseImport, stringify } from './importExport';
+import type { Logs } from './types';
+
+const sampleLogs: Logs = {
+  workouts: [
+    {
+      id: 'log1',
+      date: '2026-11-20',
+      completedAt: '2026-11-20T18:00:00.000Z',
+      workoutId: 'w_full_a',
+      workoutName: 'Séance A',
+      exercises: [{ exerciseId: 'ex_bench', name: 'Développé couché', sets: [{ weight: 60, reps: 10, done: true }] }],
+    },
+  ],
+  daily: {
+    '2026-11-20': {
+      date: '2026-11-20',
+      meals: { m_lunch: { done: true, name: 'Déjeuner' } },
+      supplements: {},
+      waterMl: 1500,
+      mealsPlanned: 3,
+      supplementsPlanned: 3,
+      waterGoalMl: 2500,
+      note: 'Bonne forme',
+    },
+  },
+  body: [{ id: 'b1', date: '2026-11-20', weight: 80.5 }],
+};
+
+describe('export / import aller-retour', () => {
+  it('réimporte un plan exporté à l’identique', () => {
+    const plans = createDefaultPlans();
+    const r = parseImport(stringify(buildPlanExport(plans)), 'plans');
+    expect(r.ok).toBe(true);
+    if (r.ok && r.mode === 'plans') {
+      expect(r.plans).toEqual(JSON.parse(JSON.stringify(plans)));
+      expect(r.warnings).toEqual([]);
+    }
+  });
+
+  it('restaure une sauvegarde complète', () => {
+    const plans = createDefaultPlans();
+    const json = stringify(buildBackupExport(plans, sampleLogs, createDefaultSettings()));
+    expect(detectImportMode(json)).toBe('backup');
+    const r = parseImport(json, 'backup');
+    expect(r.ok).toBe(true);
+    if (r.ok && r.mode === 'backup') {
+      expect(r.logs).toEqual(sampleLogs);
+      expect(r.plans.training.workouts).toHaveLength(1);
+    }
+  });
+
+  it('n’importe que les plans depuis une sauvegarde en mode « plans »', () => {
+    const json = stringify(buildBackupExport(createDefaultPlans(), sampleLogs, createDefaultSettings()));
+    const r = parseImport(json, 'plans');
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.warnings.join(' ')).toMatch(/seuls les plans/);
+  });
+
+  it('refuse un fichier de plan en mode restauration complète', () => {
+    const r = parseImport(stringify(buildPlanExport(createDefaultPlans())), 'backup');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors[0]).toMatch(/uniquement les plans/);
+  });
+});
+
+describe('import partiel et tolérant (JSON généré par une IA)', () => {
+  it('accepte une seule section et des formats alternatifs', () => {
+    const json = `\`\`\`json
+{
+  "training": {
+    "name": "Bloc force",
+    "workouts": [
+      { "id": "push", "name": "Push", "exercises": [
+        { "name": "Développé couché", "sets": "4", "reps": "5-8", "rest": "2 min 30" },
+        { "name": "Dips", "sets": 3, "reps": 10, "restSec": 90 }
+      ]},
+      { "name": "Pull", "exercises": [{ "name": "Tractions", "sets": 4, "repsMin": 6, "repsMax": 10, "rest": "90s" }] }
+    ],
+    "schedule": { "lundi": "push", "mercredi": "Pull", "vendredi": "repos" }
+  }
+}
+\`\`\``;
+    const r = parseImport(json, 'plans');
+    expect(r.ok).toBe(true);
+    if (!r.ok || r.mode !== 'plans') return;
+    expect(Object.keys(r.plans)).toEqual(['training']);
+    const [push, pull] = r.plans.training!.workouts;
+    expect(push.exercises[0]).toMatchObject({ sets: 4, repsMin: 5, repsMax: 8, restSec: 150 });
+    expect(push.exercises[1]).toMatchObject({ repsMin: 10, repsMax: 10, restSec: 90 });
+    expect(pull.exercises[0].restSec).toBe(90);
+    expect(r.plans.training!.schedule[1]).toBe('push');
+    expect(r.plans.training!.schedule[3]).toBe(pull.id);
+    expect(r.plans.training!.schedule[5]).toBeNull();
+  });
+
+  it('accepte diet en tableau et suppléments avec alias', () => {
+    const r = parseImport(
+      JSON.stringify({
+        diet: [{ name: 'Collation', aliments: ['1 pomme', '30 g amandes'], kcal: '250' }],
+        supplements: [{ nom: 'Vitamine D', dose: '2000 UI', moment: 'Au réveil' }],
+        hydration: 3000,
+      }),
+      'plans',
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok || r.mode !== 'plans') return;
+    expect(r.plans.diet!.meals[0]).toMatchObject({ name: 'Collation', foods: '1 pomme, 30 g amandes', calories: 250 });
+    expect(r.plans.supplements![0]).toMatchObject({ name: 'Vitamine D', dosage: '2000 UI', timing: 'Au réveil' });
+    expect(r.plans.hydration).toEqual({ goalMl: 3000 });
+  });
+});
+
+describe('messages d’erreur explicites', () => {
+  it('signale un JSON mal formaté avec sa position', () => {
+    const r = parseImport('{\n  "training": {\n    "name": "x",\n  }\n}', 'plans');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors[0]).toMatch(/JSON mal formaté/);
+  });
+
+  it('indique le chemin exact du champ invalide', () => {
+    const r = parseImport(JSON.stringify({ training: { workouts: [{ name: 'A', exercises: [{ name: '', sets: 'beaucoup', reps: 8 }] }] } }), 'plans');
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.errors.some((e) => e.startsWith('training.workouts[0].exercises[0]') && e.includes('name'))).toBe(true);
+      expect(r.errors.some((e) => e.includes('sets'))).toBe(true);
+    }
+  });
+
+  it('refuse un objet sans section reconnue', () => {
+    const r = parseImport('{"foo": 1}', 'plans');
+    expect(r.ok).toBe(false);
+  });
+
+  it('refuse une sauvegarde sans historique', () => {
+    const r = parseImport(JSON.stringify({ type: 'fittrack-backup', plans: createDefaultPlans() }), 'backup');
+    expect(r.ok).toBe(false);
+  });
+});

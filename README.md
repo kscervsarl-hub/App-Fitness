@@ -1,1 +1,164 @@
-# App-Fitness
+# FitTrack — Suivi entraînement, nutrition & progression
+
+Application web progressive (PWA) en français, mobile-first, pour suivre au quotidien :
+
+- **l'entraînement** : programme, séances, charges série par série, minuteur de repos ;
+- **la diète** et **la supplémentation** : validation quotidienne, écarts, adhérence ;
+- **l'hydratation** ;
+- **la progression** : poids, masse grasse, mensurations, courbes de charges, journal.
+
+L'application est pensée pour **faire évoluer ses programmes dans le temps** (nouveau cycle, nouvelle diète, nouveaux suppléments) **sans jamais perdre l'historique**.
+
+Thème sombre par défaut (thème clair et « système » disponibles), installable sur l'écran d'accueil et utilisable hors ligne.
+
+---
+
+## Démarrage
+
+```bash
+npm install
+npm run dev        # serveur de développement (http://localhost:5173)
+npm test           # tests unitaires (import/export JSON, historique)
+npm run build      # type-check + build de production dans dist/
+npm run preview    # sert le build de production (service worker actif)
+```
+
+Prérequis : Node.js 20 ou plus récent.
+
+### Installer sur le téléphone
+
+L'application doit être servie en HTTPS (ou sur `localhost`) pour être installable.
+
+- **Hébergement GitHub Pages** : le workflow `.github/workflows/deploy.yml` publie automatiquement `main`. Activez-le une fois dans *Settings → Pages → Source : GitHub Actions*.
+- **iPhone (Safari)** : Partager → « Sur l'écran d'accueil ».
+- **Android (Chrome)** : menu ⋮ → « Installer l'application ».
+
+Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut être déposé sur n'importe quel hébergement statique, y compris dans un sous-dossier.
+
+---
+
+## Fonctionnalités
+
+### Aujourd'hui
+- Date du jour et **séance prévue** selon le planning hebdomadaire du plan actif (ou jour de repos), avec bouton pour commencer / reprendre.
+- **Jauges circulaires** : % de repas validés, % de suppléments pris, hydratation.
+- **Hydratation** : boutons +250 ml / +500 ml (et −250 ml pour corriger), objectif personnalisable.
+- **Note du jour** : énergie et sommeil (1 à 5) + texte libre, enregistrés automatiquement.
+
+### Entraînement
+- Onglet **Programme** : créer, renommer, dupliquer, réordonner et supprimer des séances ; éditer les exercices (séries, fourchette de répétitions, repos, notes) ; **planning hebdomadaire** (séance ou repos pour chaque jour).
+- Onglet **Séance** : choix de la séance, saisie **charge / répétitions / série validée** pour chaque série, ajout de séries supplémentaires.
+- **« Dernière fois : 3×10 à 40 kg »** sous chaque exercice, pour la surcharge progressive. Le lien se fait par **nom d'exercice** : il survit aux changements de cycle.
+- Colonne « Précédent » et valeurs de la dernière séance en indication ; valider une série vide reprend automatiquement ces valeurs.
+- **Minuteur de repos** (clic sur « Repos 2 min » ou lancement automatique à la validation d'une série) : ±15 s, pause, alerte sonore + vibration + signal visuel. Il reste actif quand on change d'onglet.
+- **Notes techniques** par exercice (ex. « banc au cran 3 »), conservées dans le plan.
+- **Terminer la séance** : enregistrement daté dans l'historique, bilan (durée, séries, volume) et détection des **records de charge**.
+- La séance en cours est sauvegardée en continu : un rechargement de page ne perd rien.
+
+### Diète & Suppléments
+- Repas types (nom, horaire, aliments, calories et protéines optionnelles) et suppléments (nom, dosage, moment de prise) : ajout, modification, réordonnancement, suppression via le bouton ⚙.
+- Case à cocher quotidienne par repas / supplément, champ **écart / substitution** par repas.
+- **Remise à zéro automatique à minuit** : les cases sont indexées par date, l'historique de chaque jour est conservé.
+- Graphique d'**adhérence sur 14 jours** et moyenne sur 7 jours.
+
+### Progression & Notes
+- **Mesures corporelles** : poids, % de masse grasse, tour de taille, bras, poitrine, cuisse, à une date donnée.
+- **Graphiques interactifs** (Recharts) : évolution de chaque mesure, et progression des charges par exercice (charge max + 1RM estimé), avec filtres de période.
+- **Journal** chronologique des séances terminées (détail dépliable), notes du jour, écarts alimentaires et mesures.
+
+### Réglages · Gestion des plans & sauvegardes (icône ⚙ en haut)
+- **Exporter le plan actuel** (entraînement, diète, suppléments, objectif d'eau — sans historique) : copier, télécharger, ou **copier avec les instructions pour une IA**.
+- **Exporter la sauvegarde complète** (plans + historique + mesures).
+- **Importer** (coller un JSON ou choisir un fichier `.json`), avec détection automatique du type de fichier :
+  - **Option 1 — Mettre à jour uniquement les plans** (recommandé pour un nouveau cycle) : remplace les sections présentes (séances, repas, suppléments, hydratation — au choix via des cases à cocher) **sans toucher à l'historique**.
+  - **Option 2 — Restaurer une sauvegarde complète** : remplace toutes les données.
+  - **Aperçu avant application** (avant → après, nombre d'exercices reliés à l'historique), avertissements pour les corrections automatiques, et **erreurs explicites** avec le chemin exact du champ fautif (ex. `training.workouts[0].exercises[2] : « sets » doit être un nombre entre 1 et 20`).
+- Thème, options du minuteur, rechargement du plan d'exemple, effacement des données.
+
+---
+
+## Organisation des données
+
+Tout est sauvegardé automatiquement dans le `localStorage` du navigateur, dans **quatre clés séparées** :
+
+| Clé | Contenu | Touché par « Mettre à jour les plans » ? |
+|---|---|---|
+| `fittrack:plans:v1` | **Plans actifs** : programme et planning, repas types, suppléments, objectif d'eau | Oui |
+| `fittrack:logs:v1` | **Historique** : séances terminées (charges), journal quotidien (cases, eau, notes, écarts), mesures corporelles | **Non** |
+| `fittrack:settings:v1` | Préférences (thème, minuteur) | Non |
+| `fittrack:session:v1` | Brouillon de la séance en cours | Seulement si sa séance disparaît du plan |
+
+Chaque séance terminée copie le nom des exercices et du cycle : l'historique reste lisible même si le plan correspondant a été supprimé ou remplacé.
+
+> Les données restent sur l'appareil et dans ce navigateur. Exportez régulièrement une sauvegarde complète.
+
+---
+
+## Format JSON d'un plan
+
+C'est le format produit par « Copier / Télécharger le JSON du plan actuel ». Pour un import en mode *plans*, **chaque section est facultative** : seules les sections présentes sont remplacées.
+
+```json
+{
+  "type": "fittrack-plan",
+  "version": 1,
+  "plans": {
+    "training": {
+      "name": "Cycle 2 — Upper / Lower",
+      "workouts": [
+        {
+          "id": "upper",
+          "name": "Upper",
+          "focus": "Haut du corps",
+          "exercises": [
+            { "id": "bench", "name": "Développé couché", "sets": 4, "repsMin": 6, "repsMax": 8, "restSec": 150, "notes": "Banc plat" },
+            { "id": "pullup", "name": "Tractions", "sets": 4, "repsMin": 6, "repsMax": 10, "restSec": 120 }
+          ]
+        },
+        {
+          "id": "lower",
+          "name": "Lower",
+          "exercises": [
+            { "id": "squat", "name": "Squat barre", "sets": 4, "repsMin": 5, "repsMax": 6, "restSec": 180 }
+          ]
+        }
+      ],
+      "schedule": { "0": null, "1": "upper", "2": "lower", "3": null, "4": "upper", "5": "lower", "6": null }
+    },
+    "diet": {
+      "meals": [
+        { "id": "breakfast", "name": "Petit-déjeuner", "time": "07:30", "foods": "Flocons d'avoine, œufs, banane", "calories": 750, "protein": 40 }
+      ]
+    },
+    "supplements": [
+      { "id": "creatine", "name": "Créatine", "dosage": "5 g", "timing": "Au réveil" }
+    ],
+    "hydration": { "goalMl": 3000 }
+  }
+}
+```
+
+- `schedule` : clés `"0"` (dimanche) à `"6"` (samedi) ; valeur = `id` d'une séance ou `null` (repos). Les noms de jours (`"lundi"`, `"monday"`) et les noms de séances sont aussi acceptés.
+- **Gardez le même `name` d'exercice** d'un cycle à l'autre pour conserver le lien avec l'historique des charges et la mention « Dernière fois ».
+- L'import est tolérant envers les JSON générés par une IA : bloc ```` ```json ```` autour du JSON, `"reps": "8-12"`, `"rest": "2 min"` ou `"90s"`, `"diet"` sous forme de tableau, alias français (`nom`, `aliments`, `dose`, `moment`…), identifiants absents (générés automatiquement).
+
+La sauvegarde complète (`"type": "fittrack-backup"`) contient en plus `logs` (`workouts`, `daily`, `body`) et `settings`.
+
+---
+
+## Stack technique
+
+- React 19 + TypeScript, Vite
+- Tailwind CSS 4 (thèmes via variables CSS)
+- Zustand + Immer (état), persistance `localStorage` par bloc
+- Recharts (graphiques, chargé uniquement dans l'onglet Progression)
+- vite-plugin-pwa / Workbox (manifeste, service worker, hors ligne)
+- Vitest (tests de l'import/export et des calculs d'historique)
+
+```
+src/
+├── lib/            # modèle de données, import/export JSON, calculs d'historique, utilitaires
+├── store/          # état global, persistance, minuteur, notifications, navigation
+├── components/     # composants d'interface partagés (cartes, jauges, fenêtres, graphiques…)
+└── features/       # un dossier par onglet : today, training, diet, progress, settings
+```
