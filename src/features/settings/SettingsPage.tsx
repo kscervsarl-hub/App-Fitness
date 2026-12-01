@@ -17,7 +17,7 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { confirm } from '../../components/Confirm';
 import { Header } from '../../components/Header';
 import { Badge, Button, Card, cx, SectionTitle, Segmented, Textarea, Toggle } from '../../components/ui';
@@ -36,6 +36,7 @@ import {
 import type { Logs, Plans, ThemeMode } from '../../lib/types';
 import { copyToClipboard, downloadFile, formatLongDate, formatNumber, toISODate } from '../../lib/utils';
 import { storageUsageKB } from '../../store/persistence';
+import { clearPhotos, exportPhotos, photoStats, replacePhotos } from '../../lib/photoStore';
 import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
 import { AICard } from './AICard';
@@ -65,6 +66,11 @@ function ExportCard() {
   const logs = useAppStore((s) => s.logs);
   const settings = useAppStore((s) => s.settings);
   const stamp = toISODate();
+  const [photos, setPhotos] = useState({ count: 0, bytes: 0 });
+  const [withPhotos, setWithPhotos] = useState(true);
+  useEffect(() => {
+    void photoStats().then(setPhotos);
+  }, []);
 
   const copy = async (text: string, what: string) => {
     if (await copyToClipboard(text)) toast(`${what} copié dans le presse-papiers.`);
@@ -100,15 +106,26 @@ function ExportCard() {
           </p>
           <p className="mb-3 mt-1 text-sm text-muted">
             Plans + tout l’historique : {logs.workouts.length} séance{logs.workouts.length > 1 ? 's' : ''}, {Object.keys(logs.daily).length} jour
-            {Object.keys(logs.daily).length > 1 ? 's' : ''} de journal, {logs.body.length} mesure{logs.body.length > 1 ? 's' : ''}.
+            {Object.keys(logs.daily).length > 1 ? 's' : ''} de journal, {logs.body.length} mesure{logs.body.length > 1 ? 's' : ''}, {logs.reviews.length} bilan
+            {logs.reviews.length > 1 ? 's' : ''} IA.
           </p>
+          {photos.count > 0 && (
+            <label className="mb-3 flex cursor-pointer items-start gap-3 text-sm">
+              <input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--accent)]" />
+              <span>
+                Inclure les {photos.count} photo{photos.count > 1 ? 's' : ''} de progression
+                <span className="block text-muted">Fichier plus lourd (≈ {formatNumber(Math.max(0.1, (photos.bytes * 1.37) / 1_048_576), 1)} Mo). Seulement pour le téléchargement.</span>
+              </span>
+            </label>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="blue"
               icon={<Download size={17} />}
-              onClick={() => {
-                downloadFile(`fittrack-sauvegarde-${stamp}.json`, stringify(buildBackupExport(plans, logs, settings)));
-                toast('Sauvegarde complète téléchargée.');
+              onClick={async () => {
+                const list = withPhotos && photos.count > 0 ? await exportPhotos() : undefined;
+                downloadFile(`fittrack-sauvegarde-${stamp}.json`, stringify(buildBackupExport(plans, logs, settings, list)));
+                toast(`Sauvegarde complète téléchargée${list ? ` (avec ${list.length} photo${list.length > 1 ? 's' : ''})` : ''}.`);
               }}
             >
               Télécharger
@@ -194,6 +211,13 @@ function ImportCard() {
       });
       if (!ok) return;
       restoreBackup(result.plans, result.logs, result.settings);
+      if (result.photos) {
+        try {
+          await replacePhotos(result.photos);
+        } catch {
+          toast('Données restaurées, mais les photos n’ont pas pu être enregistrées (stockage plein ?).', 'error');
+        }
+      }
       toast('Sauvegarde restaurée avec succès.');
       reset();
     }
@@ -377,6 +401,10 @@ function BackupPreview({ incoming, currentLogs }: { incoming: Extract<ImportResu
         <Diff before={String(Object.keys(currentLogs.daily).length)} after={String(Object.keys(l.daily).length)} />
       </p>
       <p>
+        <span className="text-muted">Photos de progression : </span>
+        {incoming.photos ? `${incoming.photos.length} (remplaceront celles de l’appareil)` : 'aucune dans le fichier (celles de l’appareil sont conservées)'}
+      </p>
+      <p>
         <span className="text-muted">Mesures corporelles : </span>
         <Diff before={String(currentLogs.body.length)} after={String(l.body.length)} />
       </p>
@@ -461,12 +489,13 @@ function DataCard() {
           onClick={async () => {
             const ok = await confirm({
               title: 'Tout effacer ?',
-              message: `Plans, ${logs.workouts.length} séance(s), journal et mesures seront supprimés définitivement de cet appareil. Exportez une sauvegarde avant si vous souhaitez les garder.`,
+              message: `Plans, ${logs.workouts.length} séance(s), journal, mesures, bilans et photos de progression seront supprimés définitivement de cet appareil. Exportez une sauvegarde avant si vous souhaitez les garder.`,
               confirmLabel: 'Tout effacer',
               danger: true,
             });
             if (ok) {
               resetAll();
+              await clearPhotos().catch(() => undefined);
               toast('Toutes les données ont été effacées.', 'info');
             }
           }}

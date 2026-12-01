@@ -7,8 +7,13 @@ import {
   type DailyLog,
   type Exercise,
   type ExerciseLog,
+  type AIReview,
+  type FoodEntry,
   type Logs,
+  type MacroTargets,
   type Meal,
+  type PhotoExport,
+  type PhotoPose,
   type PlanExport,
   type Plans,
   type SetLog,
@@ -20,6 +25,7 @@ import {
   type WorkoutLog,
 } from './types';
 import { uid } from './utils';
+import { BODY_METRIC_KEYS } from './body';
 
 // ──────────────────────────────────────────────────────────────── Export ──
 
@@ -32,7 +38,7 @@ export function buildPlanExport(plans: Plans): PlanExport {
   };
 }
 
-export function buildBackupExport(plans: Plans, logs: Logs, settings: Settings): BackupExport {
+export function buildBackupExport(plans: Plans, logs: Logs, settings: Settings, photos?: PhotoExport[]): BackupExport {
   return {
     type: BACKUP_EXPORT_TYPE,
     version: DATA_VERSION,
@@ -40,6 +46,7 @@ export function buildBackupExport(plans: Plans, logs: Logs, settings: Settings):
     plans,
     logs,
     settings,
+    ...(photos ? { photos } : {}),
   };
 }
 
@@ -59,7 +66,8 @@ Merci de me proposer une version mise à jour en respectant STRICTEMENT ce forma
   - Chaque exercice : id (texte unique), name, sets (nombre de séries), repsMin, repsMax, restSec (repos en secondes), notes (optionnel).
   - schedule : clés "0" (dimanche) à "6" (samedi) ; valeur = id d'une séance, ou null pour un jour de repos.
   - Garde le même "name" pour un exercice que je continue, afin que l'historique des charges reste relié.
-- plans.diet.meals : id, name, time (optionnel), foods (description des aliments), calories et protein (optionnels, nombres).
+- plans.diet.targets (optionnel) : objectifs du jour { calories, protein, carbs, fat } (kcal et grammes).
+- plans.diet.meals : id, name, time (optionnel), foods (description des aliments), calories, protein, carbs et fat (optionnels, nombres).
 - plans.supplements : id, name, dosage (texte, ex. "5 g"), timing (moment de prise).
 - plans.hydration.goalMl : objectif d'eau quotidien en millilitres.
 - Tu peux omettre une section (training, diet, supplements ou hydration) si elle ne doit pas changer.
@@ -89,6 +97,8 @@ export interface BackupImportResult {
   plans: Plans;
   logs: Logs;
   settings?: Settings;
+  /** Présent seulement si le fichier contient des photos (sinon les photos actuelles sont gardées). */
+  photos?: PhotoExport[];
   exportedAt?: string;
   warnings: string[];
 }
@@ -382,8 +392,28 @@ function normalizeTraining(ctx: Ctx, raw: unknown, path: string): TrainingPlan |
   };
 }
 
-function normalizeMeals(ctx: Ctx, raw: unknown, path: string): { meals: Meal[] } | undefined {
+function normalizeTargets(ctx: Ctx, raw: unknown, path: string): MacroTargets | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!isObj(raw)) {
+    ctx.warn(path, 'objectifs ignorés (objet attendu : { calories, protein, carbs, fat }).');
+    return undefined;
+  }
+  const t: MacroTargets = {};
+  const c = optNumber(ctx, raw, path, ['calories', 'kcal'], { min: 500, max: 10000 });
+  const p = optNumber(ctx, raw, path, ['protein', 'proteins', 'proteines', 'protéines'], { min: 0, max: 1000 });
+  const g = optNumber(ctx, raw, path, ['carbs', 'glucides', 'carbohydrates'], { min: 0, max: 2000 });
+  const f = optNumber(ctx, raw, path, ['fat', 'lipides', 'fats'], { min: 0, max: 1000 });
+  if (c !== undefined) t.calories = Math.round(c);
+  if (p !== undefined) t.protein = Math.round(p);
+  if (g !== undefined) t.carbs = Math.round(g);
+  if (f !== undefined) t.fat = Math.round(f);
+  return Object.keys(t).length ? t : undefined;
+}
+
+function normalizeMeals(ctx: Ctx, raw: unknown, path: string): { meals: Meal[]; targets?: MacroTargets } | undefined {
+  let targets: MacroTargets | undefined;
   if (isObj(raw)) {
+    targets = normalizeTargets(ctx, pick(raw, 'targets', 'objectifs'), `${path}.targets`);
     const m = pick(raw, 'meals', 'repas');
     if (m === undefined) {
       ctx.error(path, 'le champ « meals » (liste des repas) est obligatoire.');
@@ -406,9 +436,11 @@ function normalizeMeals(ctx: Ctx, raw: unknown, path: string): { meals: Meal[] }
       foods: optString(ctx, m, p, 'foods', 'aliments', 'description', 'items') ?? '',
       calories: optNumber(ctx, m, p, ['calories', 'kcal'], { min: 0, max: 10000 }),
       protein: optNumber(ctx, m, p, ['protein', 'proteins', 'proteines', 'protéines'], { min: 0, max: 1000 }),
+      carbs: optNumber(ctx, m, p, ['carbs', 'glucides', 'carbohydrates'], { min: 0, max: 2000 }),
+      fat: optNumber(ctx, m, p, ['fat', 'lipides', 'fats'], { min: 0, max: 1000 }),
     });
   });
-  return { meals };
+  return targets ? { meals, targets } : { meals };
 }
 
 function normalizeSupplements(ctx: Ctx, raw: unknown, path: string): Supplement[] | undefined {
@@ -488,7 +520,7 @@ function normalizeLogs(ctx: Ctx, raw: unknown): Logs | undefined {
     ctx.error('logs', 'doit être un objet { workouts, daily, body }.');
     return undefined;
   }
-  const logs: Logs = { workouts: [], daily: {}, body: [] };
+  const logs: Logs = { workouts: [], daily: {}, body: [], reviews: [] };
 
   const wl = asArray(ctx, raw.workouts ?? [], 'logs.workouts') ?? [];
   wl.forEach((w, i) => {
@@ -532,7 +564,14 @@ function normalizeLogs(ctx: Ctx, raw: unknown): Logs | undefined {
         const meals: DailyLog['meals'] = {};
         if (isObj(d.meals)) {
           for (const [id, m] of Object.entries(d.meals)) {
-            if (isObj(m)) meals[id] = { done: !!m.done, name: String(m.name ?? ''), ...(typeof m.note === 'string' && m.note ? { note: m.note } : {}) };
+            if (!isObj(m)) continue;
+            const entry: DailyLog['meals'][string] = { done: !!m.done, name: String(m.name ?? '') };
+            if (typeof m.note === 'string' && m.note) entry.note = m.note;
+            for (const k of ['calories', 'protein', 'carbs', 'fat'] as const) {
+              const n = toNum(m[k]);
+              if (n !== undefined) entry[k] = n;
+            }
+            meals[id] = entry;
           }
         }
         const supplements: DailyLog['supplements'] = {};
@@ -551,6 +590,8 @@ function normalizeLogs(ctx: Ctx, raw: unknown): Logs | undefined {
           waterGoalMl: toNum(d.waterGoalMl) ?? 2500,
           note: typeof d.note === 'string' ? d.note : '',
         };
+        const foods = normalizeFoods(d.foods);
+        if (foods.length) entry.foods = foods;
         const energy = toNum(d.energy);
         const sleep = toNum(d.sleep);
         if (energy !== undefined) entry.energy = energy;
@@ -567,16 +608,89 @@ function normalizeLogs(ctx: Ctx, raw: unknown): Logs | undefined {
       return ctx.error(p, 'mesure invalide (champ « date » AAAA-MM-JJ obligatoire).');
     }
     const m: BodyMeasurement = { id: typeof b.id === 'string' ? b.id : uid('body'), date: b.date };
-    for (const k of ['weight', 'bodyFat', 'waist', 'arm', 'chest', 'thigh'] as const) {
+    for (const k of BODY_METRIC_KEYS) {
       const n = toNum(b[k]);
       if (n !== undefined) m[k] = n;
     }
     logs.body.push(m);
   });
 
+  const rl = Array.isArray(raw.reviews) ? raw.reviews : [];
+  for (const r of rl) {
+    if (!isObj(r) || typeof r.summary !== 'string') continue;
+    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    const review: AIReview = {
+      id: typeof r.id === 'string' ? r.id : uid('rev'),
+      createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date().toISOString(),
+      periodStart: typeof r.periodStart === 'string' ? r.periodStart : '',
+      periodEnd: typeof r.periodEnd === 'string' ? r.periodEnd : '',
+      model: typeof r.model === 'string' ? r.model : '',
+      summary: r.summary,
+      positives: strings(r.positives),
+      improvements: strings(r.improvements),
+      recommendations: strings(r.recommendations),
+    };
+    if (toNum(r.costUsd) !== undefined) review.costUsd = toNum(r.costUsd);
+    logs.reviews.push(review);
+  }
+
   logs.workouts.sort((a, b) => a.completedAt.localeCompare(b.completedAt));
   logs.body.sort((a, b) => a.date.localeCompare(b.date));
   return logs;
+}
+
+function normalizeFoods(raw: unknown): FoodEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const sources = ['barcode', 'photo', 'manual', 'recent'];
+  const out: FoodEntry[] = [];
+  for (const f of raw) {
+    if (!isObj(f) || typeof f.name !== 'string') continue;
+    const e: FoodEntry = {
+      id: typeof f.id === 'string' ? f.id : uid('food'),
+      name: f.name,
+      source: (sources.includes(f.source as string) ? f.source : 'manual') as FoodEntry['source'],
+      calories: toNum(f.calories) ?? 0,
+      protein: toNum(f.protein) ?? 0,
+      addedAt: typeof f.addedAt === 'string' ? f.addedAt : new Date().toISOString(),
+    };
+    if (typeof f.brand === 'string' && f.brand) e.brand = f.brand;
+    if (typeof f.barcode === 'string' && f.barcode) e.barcode = f.barcode;
+    for (const k of ['grams', 'carbs', 'fat'] as const) {
+      const n = toNum(f[k]);
+      if (n !== undefined) e[k] = n;
+    }
+    if (isObj(f.per100)) {
+      const p = f.per100;
+      e.per100 = { calories: toNum(p.calories) ?? 0, protein: toNum(p.protein) ?? 0, carbs: toNum(p.carbs) ?? 0, fat: toNum(p.fat) ?? 0 };
+    }
+    out.push(e);
+  }
+  return out;
+}
+
+const POSES: PhotoPose[] = ['front', 'side', 'back', 'other'];
+
+function normalizePhotos(ctx: Ctx, raw: unknown): PhotoExport[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    ctx.warn('photos', 'ignorées (liste attendue).');
+    return undefined;
+  }
+  const out: PhotoExport[] = [];
+  raw.forEach((p, i) => {
+    if (!isObj(p) || typeof p.dataUrl !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(p.dataUrl) || typeof p.date !== 'string' || !DATE_RE.test(p.date)) {
+      ctx.warn(`photos[${i}]`, 'photo ignorée (format invalide).');
+      return;
+    }
+    out.push({
+      id: typeof p.id === 'string' ? p.id : uid('ph'),
+      date: p.date,
+      pose: POSES.includes(p.pose as PhotoPose) ? (p.pose as PhotoPose) : 'other',
+      ...(typeof p.note === 'string' && p.note ? { note: p.note } : {}),
+      dataUrl: p.dataUrl,
+    });
+  });
+  return out;
 }
 
 function normalizeSettings(raw: unknown): Settings | undefined {
@@ -667,6 +781,7 @@ export function parseImport(text: string, mode: ImportMode): ImportResult {
       plans,
       logs,
       settings: normalizeSettings(value.settings),
+      photos: normalizePhotos(ctx, value.photos),
       exportedAt: typeof value.exportedAt === 'string' ? value.exportedAt : undefined,
       warnings: ctx.warnings,
     };

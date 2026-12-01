@@ -108,7 +108,7 @@ export function createDefaultPlans(): Plans {
 }
 
 export function createEmptyLogs(): Logs {
-  return { workouts: [], daily: {}, body: [] };
+  return { workouts: [], daily: {}, body: [], reviews: [] };
 }
 
 export function createDefaultSettings(): Settings {

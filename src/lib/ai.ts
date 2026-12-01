@@ -1,3 +1,4 @@
+import type Anthropic from '@anthropic-ai/sdk';
 import { findLastPerformance, summarizeSets } from './history';
 import { parseImport, type PlanSection, type PlansImportResult } from './importExport';
 import type { Logs, Plans } from './types';
@@ -144,7 +145,10 @@ Tu réponds UNIQUEMENT par un objet JSON valide (aucun texte avant ou après, pa
       ],
       "schedule": { "0": null, "1": "push", "2": null, "3": null, "4": null, "5": null, "6": null }
     },
-    "diet": { "meals": [ { "id": "breakfast", "name": "Petit-déjeuner", "time": "07:30", "foods": "Aliments avec quantités précises", "calories": 700, "protein": 40 } ] },
+    "diet": {
+      "targets": { "calories": 2800, "protein": 170, "carbs": 330, "fat": 85 },
+      "meals": [ { "id": "breakfast", "name": "Petit-déjeuner", "time": "07:30", "foods": "Aliments avec quantités précises", "calories": 700, "protein": 40, "carbs": 85, "fat": 20 } ]
+    },
     "supplements": [ { "id": "creatine", "name": "Créatine monohydrate", "dosage": "5 g", "timing": "Au réveil" } ],
     "hydration": { "goalMl": 3000 }
   }
@@ -159,7 +163,7 @@ Règles entraînement :
 
 Règles diète :
 - Fixe les calories selon l'objectif à partir de l'estimation de maintien fournie (≈ +10 % pour la prise de muscle, −15 à −20 % pour la perte de graisse), sauf cible imposée. Ne descends pas sous 1 500 kcal/jour (femme) ou 1 800 kcal/jour (homme) et ne propose aucune restriction extrême.
-- Protéines : environ 1,6 à 2,2 g/kg de poids de corps (jusqu'à 2,4 g/kg en déficit). La somme des calories et protéines des repas doit correspondre à l'objectif du jour.
+- Protéines : environ 1,6 à 2,2 g/kg de poids de corps (jusqu'à 2,4 g/kg en déficit) ; lipides ≈ 0,8 à 1 g/kg ; glucides = le reste. Renseigne diet.targets (objectifs du jour) et, pour chaque repas, calories, protein, carbs et fat (en grammes). La somme des repas doit correspondre aux objectifs.
 - Respecte le régime, les allergies et les aliments à éviter. Donne des quantités précises (grammes, cuillères).
 - hydration.goalMl ≈ 30 à 40 ml par kg de poids de corps (arrondi à 250 ml).
 
@@ -300,6 +304,17 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface CallOptions {
+  apiKey: string;
+  model: AIModel;
+  system: string;
+  messages: Anthropic.MessageParam[];
+  maxTokens?: number;
+  effort?: 'low' | 'medium' | 'high';
+  signal?: AbortSignal;
+  onProgress?: (chars: number) => void;
+}
+
 export interface GenerateOptions {
   apiKey: string;
   model: AIModel;
@@ -325,17 +340,17 @@ export class AIError extends Error {
 }
 
 /** Appel à l'API Claude directement depuis l'appareil (clé de l'utilisateur, jamais dans le code). */
-export async function generateText(opts: GenerateOptions, system = SYSTEM_PROMPT, maxTokens = 16000): Promise<GenerateOutput> {
-  const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const client = new Anthropic({ apiKey: opts.apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 });
+export async function callClaude(opts: CallOptions): Promise<GenerateOutput> {
+  const { default: AnthropicClient } = await import('@anthropic-ai/sdk');
+  const client = new AnthropicClient({ apiKey: opts.apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 });
   try {
     const stream = client.messages.stream(
       {
         model: opts.model,
-        max_tokens: maxTokens,
-        system,
+        max_tokens: opts.maxTokens ?? 16000,
+        system: opts.system,
         messages: opts.messages,
-        output_config: { effort: 'medium' },
+        output_config: { effort: opts.effort ?? 'medium' },
       },
       { signal: opts.signal },
     );
@@ -346,7 +361,7 @@ export async function generateText(opts: GenerateOptions, system = SYSTEM_PROMPT
       throw new AIError("L'IA a refusé cette demande. Reformulez-la (sans détails médicaux sensibles) et réessayez.", 'refusal');
     }
     if (message.stop_reason === 'max_tokens') {
-      throw new AIError('La réponse a été coupée car trop longue. Réduisez le nombre de séances ou de repas et réessayez.', 'truncated');
+      throw new AIError('La réponse a été coupée car trop longue. Simplifiez la demande et réessayez.', 'truncated');
     }
     const text = message.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
     const inputTokens = message.usage.input_tokens;
@@ -357,11 +372,17 @@ export async function generateText(opts: GenerateOptions, system = SYSTEM_PROMPT
   }
 }
 
+/** Génération de plan (conversation texte). */
+export async function generateText(opts: GenerateOptions, system = SYSTEM_PROMPT, maxTokens = 16000): Promise<GenerateOutput> {
+  return callClaude({ ...opts, system, maxTokens });
+}
+
 async function toAIError(e: unknown): Promise<AIError> {
   if (e instanceof AIError) return e;
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const msg = e instanceof Error ? e.message : String(e);
-  if (e instanceof Anthropic.APIUserAbortError || (e instanceof DOMException && e.name === 'AbortError')) {
+  if (e instanceof DOMException && e.name === 'AbortError') return new AIError('Génération annulée.', 'aborted');
+  if (e instanceof Anthropic.APIUserAbortError) {
     return new AIError('Génération annulée.', 'aborted');
   }
   if (e instanceof Anthropic.AuthenticationError) {
@@ -392,4 +413,115 @@ export async function testApiKey(apiKey: string): Promise<GenerateOutput> {
     'Réponds en un mot.',
     512,
   );
+}
+
+// ─────────────────────────────────────────────────────── Photo de repas ──
+
+export interface MealPhotoItem {
+  name: string;
+  grams: number;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface MealPhotoResult {
+  items: MealPhotoItem[];
+  confidence: 'faible' | 'moyenne' | 'bonne';
+  notes: string;
+}
+
+export const MEAL_PHOTO_PROMPT = `Tu es nutritionniste. On te montre la photo d'un repas. Identifie chaque aliment visible, estime sa quantité en grammes (taille de l'assiette, des couverts et des contenants comme repères) et ses valeurs nutritionnelles.
+
+Réponds UNIQUEMENT par un objet JSON valide, sans texte autour :
+{
+  "items": [ { "name": "Riz basmati cuit", "grams": 180, "calories": 234, "protein": 5, "carbs": 51, "fat": 0.5 } ],
+  "confidence": "moyenne",
+  "notes": "Une phrase en français : hypothèses importantes (huile de cuisson, sauce, portion cachée…)."
+}
+
+Règles : noms en français ; protein, carbs et fat en grammes ; calories en kcal. Compte l'huile ou le beurre de cuisson probables et les sauces. confidence vaut "faible", "moyenne" ou "bonne". Si la photo ne montre pas de nourriture, renvoie "items": [] et explique-le dans "notes".`;
+
+export function parseMealPhoto(text: string): MealPhotoResult | null {
+  try {
+    const raw = JSON.parse(extractJsonText(text)) as Record<string, unknown>;
+    const n = (v: unknown) => {
+      const x = typeof v === 'string' ? Number(v.replace(',', '.')) : v;
+      return typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.round(x * 10) / 10 : 0;
+    };
+    const items = (Array.isArray(raw.items) ? raw.items : [])
+      .filter((i): i is Record<string, unknown> => typeof i === 'object' && i !== null && typeof (i as { name?: unknown }).name === 'string')
+      .map((i) => ({ name: String(i.name), grams: Math.round(n(i.grams)), calories: Math.round(n(i.calories)), protein: n(i.protein), carbs: n(i.carbs), fat: n(i.fat) }));
+    const c = raw.confidence;
+    return {
+      items,
+      confidence: c === 'faible' || c === 'bonne' ? c : 'moyenne',
+      notes: typeof raw.notes === 'string' ? raw.notes : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function analyzeMealPhoto(opts: {
+  apiKey: string;
+  model: AIModel;
+  base64: string;
+  mediaType: 'image/jpeg' | 'image/png' | 'image/webp';
+  hint?: string;
+  signal?: AbortSignal;
+}): Promise<MealPhotoResult & { costUsd: number }> {
+  const out = await callClaude({
+    apiKey: opts.apiKey,
+    model: opts.model,
+    system: MEAL_PHOTO_PROMPT,
+    maxTokens: 4000,
+    effort: 'low',
+    signal: opts.signal,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: opts.mediaType, data: opts.base64 } },
+          { type: 'text', text: opts.hint?.trim() ? `Précisions de l'utilisateur : ${opts.hint.trim()}` : 'Analyse ce repas.' },
+        ],
+      },
+    ],
+  });
+  const parsed = parseMealPhoto(out.text);
+  if (!parsed) throw new AIError("La réponse de l'IA est illisible. Réessayez avec une photo plus nette.", 'other');
+  return { ...parsed, costUsd: out.costUsd };
+}
+
+// ──────────────────────────────────────────────────── Bilan hebdomadaire ──
+
+export const REVIEW_PROMPT = `Tu es un coach sportif et nutritionnel bienveillant mais franc. On te donne les données d'une semaine d'un utilisateur de l'application FitTrack (séances, charges, nutrition, hydratation, poids, mesures, ressentis). Analyse-les et fais un bilan utile, concret et chiffré, en français, en tutoyant l'utilisateur.
+
+Réponds UNIQUEMENT par un objet JSON valide, sans texte autour :
+{
+  "summary": "3 à 5 phrases : bilan global de la semaine par rapport à l'objectif.",
+  "positives": ["2 à 4 points forts précis, avec chiffres"],
+  "improvements": ["2 à 4 points à améliorer, précis"],
+  "recommendations": ["3 à 5 actions concrètes pour la semaine prochaine (charges, séances, calories, protéines, sommeil…)"]
+}
+
+Règles : appuie-toi uniquement sur les données fournies ; si une donnée manque (ex. aucune nutrition saisie), dis-le brièvement sans inventer. Compare aux objectifs et à la semaine précédente quand c'est possible. Tu ne donnes pas d'avis médical : en cas de douleur, fatigue anormale ou perte de poids rapide, conseille d'en parler à un professionnel de santé.`;
+
+export interface ReviewContent {
+  summary: string;
+  positives: string[];
+  improvements: string[];
+  recommendations: string[];
+}
+
+export function parseReview(text: string): ReviewContent | null {
+  try {
+    const raw = JSON.parse(extractJsonText(text)) as Record<string, unknown>;
+    const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()) : []);
+    if (typeof raw.summary !== 'string' || !raw.summary.trim()) return null;
+    return { summary: raw.summary.trim(), positives: list(raw.positives), improvements: list(raw.improvements), recommendations: list(raw.recommendations) };
+  } catch {
+    return null;
+  }
 }

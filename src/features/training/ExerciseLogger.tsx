@@ -1,9 +1,10 @@
-import { History, NotebookPen, Plus, Timer, X } from 'lucide-react';
-import { useState } from 'react';
+import { History, NotebookPen, Plus, Target, Timer, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { NumberCell } from '../../components/NumberCell';
 import { Badge, Card, CheckCircle, cx, Textarea } from '../../components/ui';
 import { summarizeSets, type LastPerformance } from '../../lib/history';
 import type { Exercise, SetLog } from '../../lib/types';
+import { suggestProgression } from '../../lib/progression';
 import { formatNumber, formatRest, relativeDay } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
 import { useTimer } from '../../store/useTimer';
@@ -43,15 +44,25 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
     updateSet(exercise.id, i, p, planned);
   };
 
+  // Objectif du jour (surcharge progressive) : sert d'indication et de préremplissage.
+  const suggestion = useMemo(() => suggestProgression(exercise, last), [exercise, last]);
+  const targetFor = (i: number) => {
+    const prev = last?.sets[Math.min(i, (last?.sets.length ?? 1) - 1)];
+    return {
+      weight: suggestion ? suggestion.weight : (prev?.weight ?? null),
+      reps: suggestion?.reps ?? prev?.reps ?? null,
+    };
+  };
+
   const toggleDone = async (i: number) => {
     if (!(await ensureSession())) return;
     const row = rows[i];
     const nowDone = !row.done;
-    const prev = last?.sets[Math.min(i, (last?.sets.length ?? 1) - 1)];
+    const t = targetFor(i);
     const p: Partial<SetLog> = { done: nowDone };
-    // Valider une série vide reprend les valeurs de la dernière fois (ou la cible basse).
-    if (nowDone && row.weight === null && prev?.weight != null) p.weight = prev.weight;
-    if (nowDone && row.reps === null) p.reps = prev?.reps ?? exercise.repsMin;
+    // Valider une série vide reprend les valeurs affichées en gris (objectif du jour, sinon dernière fois).
+    if (nowDone && row.weight === null && t.weight !== null) p.weight = t.weight;
+    if (nowDone && row.reps === null) p.reps = t.reps ?? exercise.repsMin;
     updateSet(exercise.id, i, p, planned);
     const isFinalSet = isLastExercise && rows.every((r, j) => j === i || r.done);
     if (nowDone && autoRest && !isFinalSet) startRest();
@@ -99,6 +110,15 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
           <p className="text-muted">Première fois — aucun historique pour cet exercice.</p>
         )}
       </div>
+      {suggestion && (
+        <div className="mt-1.5 flex items-start gap-2 rounded-xl border border-accent/25 bg-accent/8 px-3 py-2 text-sm">
+          <Target size={16} className="mt-0.5 shrink-0 text-accent-strong" />
+          <p>
+            <span className="font-semibold text-accent-strong">Objectif : </span>
+            {suggestion.message}
+          </p>
+        </div>
+      )}
 
       {/* Notes techniques (persistantes, liées au plan) */}
       {editingNotes ? (
@@ -162,14 +182,14 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
                 </span>
                 <NumberCell
                   aria-label={`Charge série ${i + 1} (kg)`}
-                  placeholder={prev?.weight != null ? formatNumber(prev.weight, 2) : 'kg'}
+                  placeholder={targetFor(i).weight != null ? formatNumber(targetFor(i).weight!, 2) : 'kg'}
                   value={row.weight}
                   onCommit={(v) => patch(i, { weight: v })}
                   className={cx(row.done && 'border-accent/40')}
                 />
                 <NumberCell
                   aria-label={`Répétitions série ${i + 1}`}
-                  placeholder={prev?.reps != null ? String(prev.reps) : target}
+                  placeholder={targetFor(i).reps != null ? String(targetFor(i).reps) : target}
                   value={row.reps}
                   decimals={0}
                   inputMode="numeric"

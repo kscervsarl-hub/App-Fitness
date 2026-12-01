@@ -1,35 +1,40 @@
-import { BookOpen, ChevronDown, Dumbbell, LineChart as LineIcon, NotebookPen, Plus, Ruler, Scale, Trash2, TrendingUp, Trophy } from 'lucide-react';
+import { BookOpen, Camera, ChevronDown, Dumbbell, LineChart as LineIcon, NotebookPen, Plus, Ruler, Scale, Trash2, TrendingUp, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { confirm } from '../../components/Confirm';
 import { Header } from '../../components/Header';
-import { ChartLegend, TrendChart, type Series } from '../../components/TrendChart';
+import { ChartLegend, TrendChart, type Series, type TrendPoint } from '../../components/TrendChart';
 import { Badge, Button, Card, cx, EmptyState, Field, IconButton, Input, Modal, SectionTitle, Segmented, Select } from '../../components/ui';
 import { useToday } from '../../hooks/useToday';
 import { countDoneSets, effectiveSets, exerciseProgression, listLoggedExercises, summarizeSets, workoutVolume } from '../../lib/history';
-import type { BodyMeasurement, DailyLog, ISODate, WorkoutLog } from '../../lib/types';
+import { BODY_METRICS, bodyMetric } from '../../lib/body';
+import type { BodyMeasurement, BodyMetricKey, DailyLog, ISODate, WorkoutLog } from '../../lib/types';
 import { addDays, formatLongDate, formatNumber, formatShortDate, normalizeName, parseISODate, parseNumberInput } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
 import { useUI } from '../../store/useUI';
+import { PhotosTab } from './PhotosTab';
+import { WeeklyReview } from './WeeklyReview';
 
 export function ProgressPage() {
   const tab = useUI((s) => s.progressTab);
   const setTab = useUI((s) => s.setProgressTab);
   return (
     <>
-      <Header title="Progression & Notes" subtitle="Mesures, charges et journal" />
+      <Header title="Progression & Notes" subtitle="Mesures, charges, photos et journal" />
       <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-4">
         <Segmented
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'body', label: <><Scale size={16} /> Corps</> },
-            { value: 'loads', label: <><TrendingUp size={16} /> Charges</> },
-            { value: 'journal', label: <><BookOpen size={16} /> Journal</> },
+            { value: 'body', label: <><Scale size={16} className="hidden min-[430px]:block" /> Corps</> },
+            { value: 'loads', label: <><TrendingUp size={16} className="hidden min-[430px]:block" /> Charges</> },
+            { value: 'photos', label: <><Camera size={16} className="hidden min-[430px]:block" /> Photos</> },
+            { value: 'journal', label: <><BookOpen size={16} className="hidden min-[430px]:block" /> Journal</> },
           ]}
         />
         {tab === 'body' && <BodyTab />}
         {tab === 'loads' && <LoadsTab />}
+        {tab === 'photos' && <PhotosTab />}
         {tab === 'journal' && <JournalTab />}
       </main>
     </>
@@ -50,13 +55,13 @@ function inRange(date: ISODate, range: Range, today: ISODate) {
 
 function RangePicker({ value, onChange }: { value: Range; onChange: (r: Range) => void }) {
   return (
-    <div className="flex gap-1">
+    <div className="flex shrink-0 gap-1">
       {RANGES.map((r) => (
         <button
           key={r.value}
           type="button"
           onClick={() => onChange(r.value)}
-          className={cx('h-8 rounded-lg px-2.5 text-xs font-semibold transition', value === r.value ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
+          className={cx('h-8 whitespace-nowrap rounded-lg px-2 text-xs font-semibold transition', value === r.value ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
         >
           {r.label}
         </button>
@@ -83,43 +88,66 @@ function StatTile({ label, value, delta, goodWhen }: { label: string; value: str
 
 // ───────────────────────────────────────────────────────────────── Corps ──
 
-const METRICS: { key: keyof Omit<BodyMeasurement, 'id' | 'date'>; label: string; unit: string; goodWhen?: 'up' | 'down' }[] = [
-  { key: 'weight', label: 'Poids', unit: 'kg' },
-  { key: 'bodyFat', label: 'Masse grasse', unit: '%', goodWhen: 'down' },
-  { key: 'waist', label: 'Tour de taille', unit: 'cm', goodWhen: 'down' },
-  { key: 'arm', label: 'Bras', unit: 'cm', goodWhen: 'up' },
-  { key: 'chest', label: 'Poitrine', unit: 'cm', goodWhen: 'up' },
-  { key: 'thigh', label: 'Cuisse', unit: 'cm', goodWhen: 'up' },
-];
+const COMPARE_COLORS = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)'];
+
+function latestValue(body: BodyMeasurement[], k: BodyMetricKey) {
+  const withK = body.filter((b) => b[k] !== undefined);
+  if (!withK.length) return null;
+  return { value: withK[withK.length - 1][k]!, delta: withK.length > 1 ? withK[withK.length - 1][k]! - withK[0][k]! : null };
+}
 
 function BodyTab() {
   const today = useToday();
   const body = useAppStore((s) => s.logs.body);
   const deleteBody = useAppStore((s) => s.deleteBodyMeasurement);
-  const [metric, setMetric] = useState<(typeof METRICS)[number]['key']>('weight');
+  const [metric, setMetric] = useState<BodyMetricKey>('weight');
+  const [compare, setCompare] = useState(false);
+  const [compared, setCompared] = useState<BodyMetricKey[]>(['weight', 'waist']);
   const [range, setRange] = useState<Range>('90');
   const [formOpen, setFormOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
-  const m = METRICS.find((x) => x.key === metric)!;
-  const points = useMemo(
-    () =>
-      body
-        .filter((b) => b[metric] !== undefined && inRange(b.date, range, today))
-        .map((b) => ({ t: parseISODate(b.date).getTime(), [metric]: b[metric]! })),
-    [body, metric, range, today],
-  );
-  const series: Series[] = [{ key: metric, name: m.label, color: 'var(--accent)', unit: m.unit, area: true }];
+  // Mesures renseignées au moins une fois, d'abord ; les autres restent accessibles.
+  const withData = useMemo(() => new Set(BODY_METRICS.filter((m) => body.some((b) => b[m.key] !== undefined)).map((m) => m.key)), [body]);
+  const ordered = useMemo(() => [...BODY_METRICS].sort((a, b) => Number(withData.has(b.key)) - Number(withData.has(a.key))), [withData]);
+  const inPeriod = useMemo(() => body.filter((b) => inRange(b.date, range, today)), [body, range, today]);
 
-  const latest = (k: (typeof METRICS)[number]['key']) => {
-    const withK = body.filter((b) => b[k] !== undefined);
-    if (!withK.length) return null;
-    return { value: withK[withK.length - 1][k]!, delta: withK.length > 1 ? withK[withK.length - 1][k]! - withK[0][k]! : null };
+  const m = bodyMetric(metric);
+  const single = useMemo(
+    () => inPeriod.filter((b) => b[metric] !== undefined).map((b) => ({ t: parseISODate(b.date).getTime(), [metric]: b[metric]! })),
+    [inPeriod, metric],
+  );
+
+  // Comparaison : variation en % depuis la première valeur de la période (une seule échelle).
+  const compareData = useMemo(() => {
+    const first: Partial<Record<BodyMetricKey, number>> = {};
+    for (const k of compared) first[k] = inPeriod.find((b) => b[k] !== undefined)?.[k];
+    return inPeriod
+      .filter((b) => compared.some((k) => b[k] !== undefined))
+      .map((b) => {
+        const p: TrendPoint = { t: parseISODate(b.date).getTime() };
+        for (const k of compared) {
+          const v = b[k];
+          const f = first[k];
+          p[k] = v !== undefined && f ? Math.round(((v - f) / f) * 1000) / 10 : null;
+        }
+        return p;
+      });
+  }, [inPeriod, compared]);
+  const compareSeries: Series[] = compared.map((k, i) => ({ key: k, name: bodyMetric(k).label, color: COMPARE_COLORS[i], unit: '%', signed: true }));
+  const comparable = compared.filter((k) => compareData.filter((d) => d[k] !== null && d[k] !== undefined).length >= 2).length;
+
+  const toggleCompared = (k: BodyMetricKey) => {
+    if (compared.includes(k)) setCompared(compared.filter((x) => x !== k));
+    else if (compared.length >= 4) toast('4 mesures maximum dans la comparaison.', 'info');
+    else setCompared([...compared, k]);
   };
-  const w = latest('weight');
-  const bf = latest('bodyFat');
-  const waist = latest('waist');
+
+  const w = latestValue(body, 'weight');
+  const bf = latestValue(body, 'bodyFat');
+  const waist = latestValue(body, 'waist');
   const list = [...body].reverse();
+  const cmMetrics = BODY_METRICS.filter((x) => x.unit === 'cm');
 
   return (
     <>
@@ -134,28 +162,69 @@ function BodyTab() {
       </div>
 
       <Card>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <Segmented
+            className="flex-1"
+            value={compare ? 'compare' : 'single'}
+            onChange={(v) => setCompare(v === 'compare')}
+            options={[
+              { value: 'single', label: 'Une mesure' },
+              { value: 'compare', label: 'Comparer' },
+            ]}
+          />
+        </div>
         <div className="scrollbar-none -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1">
-          {METRICS.map((x) => (
-            <button
-              key={x.key}
-              type="button"
-              onClick={() => setMetric(x.key)}
-              className={cx('h-8 shrink-0 rounded-full px-3 text-sm font-medium transition', metric === x.key ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted hover:text-fg')}
-            >
-              {x.label}
-            </button>
-          ))}
+          {ordered.map((x) => {
+            const active = compare ? compared.includes(x.key) : metric === x.key;
+            const color = compare && active ? COMPARE_COLORS[compared.indexOf(x.key)] : undefined;
+            return (
+              <button
+                key={x.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => (compare ? toggleCompared(x.key) : setMetric(x.key))}
+                className={cx(
+                  'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition',
+                  active ? (compare ? 'bg-surface-3 text-fg ring-1 ring-line' : 'bg-accent text-on-accent') : 'bg-surface-2 text-muted hover:text-fg',
+                  !withData.has(x.key) && !active && 'opacity-60',
+                )}
+              >
+                {color && <span className="h-0.5 w-3 rounded-full" style={{ background: color }} />}
+                {x.label}
+              </button>
+            );
+          })}
         </div>
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 className="font-semibold">
-            {m.label} <span className="font-normal text-muted">({m.unit})</span>
+          <h3 className="min-w-0 truncate font-semibold">
+            {compare ? (
+              <>
+                Évolution <span className="font-normal text-muted">(%)</span>
+              </>
+            ) : (
+              <>
+                {m.label} <span className="font-normal text-muted">({m.unit})</span>
+              </>
+            )}
           </h3>
           <RangePicker value={range} onChange={setRange} />
         </div>
-        {points.length >= 2 ? (
-          <TrendChart data={points} series={series} />
+        {compare ? (
+          comparable >= 1 ? (
+            <>
+              <ChartLegend series={compareSeries} />
+              <TrendChart data={compareData} series={compareSeries} endLabels={false} />
+              <p className="mt-2 text-xs text-muted">Variation en % depuis la première mesure de la période : permet de suivre ensemble des mesures d’unités différentes (kg, cm, %). Valeurs exactes dans l’historique ci-dessous.</p>
+            </>
+          ) : (
+            <EmptyState icon={<LineIcon size={28} />} title="Pas assez de données à comparer">
+              Choisissez jusqu’à 4 mesures ayant au moins deux relevés sur la période.
+            </EmptyState>
+          )
+        ) : single.length >= 2 ? (
+          <TrendChart data={single} series={[{ key: metric, name: m.label, color: 'var(--accent)', unit: m.unit, area: true }]} />
         ) : (
-          <EmptyState icon={<LineIcon size={28} />} title={points.length ? 'Encore une mesure pour tracer la courbe' : 'Pas encore de données'}>
+          <EmptyState icon={<LineIcon size={28} />} title={single.length ? 'Encore une mesure pour tracer la courbe' : 'Pas encore de données'}>
             Enregistrez au moins deux mesures ({m.label.toLowerCase()}) sur la période pour voir l’évolution.
           </EmptyState>
         )}
@@ -170,48 +239,38 @@ function BodyTab() {
             <table className="w-full text-sm">
               <thead className="bg-surface-2 text-xs text-muted">
                 <tr>
-                  <th className="px-3 py-2 text-left font-semibold">Date</th>
+                  <th className="px-3 py-2 text-left font-semibold">Date et mensurations (cm)</th>
                   <th className="px-2 py-2 text-right font-semibold">Poids</th>
                   <th className="px-2 py-2 text-right font-semibold">MG</th>
-                  <th className="hidden px-2 py-2 text-right font-semibold sm:table-cell">Taille</th>
-                  <th className="hidden px-2 py-2 text-right font-semibold sm:table-cell">Bras</th>
-                  <th className="hidden px-2 py-2 text-right font-semibold sm:table-cell">Poitr.</th>
-                  <th className="hidden px-2 py-2 text-right font-semibold sm:table-cell">Cuisse</th>
                   <th className="w-10" />
                 </tr>
               </thead>
               <tbody className="tabular">
-                {(showAll ? list : list.slice(0, 10)).map((b) => (
-                  <tr key={b.id} className="border-t border-line">
-                    <td className="px-3 py-2">
-                      {formatShortDate(b.date)}
-                      <span className="block text-xs text-muted sm:hidden">
-                        {[b.waist && `T ${formatNumber(b.waist)}`, b.arm && `B ${formatNumber(b.arm)}`, b.chest && `P ${formatNumber(b.chest)}`, b.thigh && `C ${formatNumber(b.thigh)}`]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </td>
-                    <td className="px-2 py-2 text-right font-semibold">{b.weight !== undefined ? formatNumber(b.weight) : '—'}</td>
-                    <td className="px-2 py-2 text-right">{b.bodyFat !== undefined ? `${formatNumber(b.bodyFat)} %` : '—'}</td>
-                    {(['waist', 'arm', 'chest', 'thigh'] as const).map((k) => (
-                      <td key={k} className="hidden px-2 py-2 text-right sm:table-cell">
-                        {b[k] !== undefined ? formatNumber(b[k]!) : '—'}
+                {(showAll ? list : list.slice(0, 10)).map((b) => {
+                  const cm = cmMetrics.filter((x) => b[x.key] !== undefined).map((x) => `${x.short} ${formatNumber(b[x.key]!)}`);
+                  return (
+                    <tr key={b.id} className="border-t border-line align-top">
+                      <td className="px-3 py-2">
+                        {formatShortDate(b.date)}
+                        {cm.length > 0 && <span className="block text-xs leading-relaxed text-muted">{cm.join(' · ')}</span>}
                       </td>
-                    ))}
-                    <td className="pr-1">
-                      <IconButton
-                        label="Supprimer la mesure"
-                        tone="danger"
-                        className="h-8 w-8"
-                        onClick={async () => {
-                          if (await confirm({ title: 'Supprimer cette mesure ?', message: formatLongDate(b.date), confirmLabel: 'Supprimer', danger: true })) deleteBody(b.id);
-                        }}
-                      >
-                        <Trash2 size={15} />
-                      </IconButton>
-                    </td>
-                  </tr>
-                ))}
+                      <td className="px-2 py-2 text-right font-semibold">{b.weight !== undefined ? formatNumber(b.weight) : '—'}</td>
+                      <td className="whitespace-nowrap px-2 py-2 text-right">{b.bodyFat !== undefined ? `${formatNumber(b.bodyFat)} %` : '—'}</td>
+                      <td className="pr-1">
+                        <IconButton
+                          label="Supprimer la mesure"
+                          tone="danger"
+                          className="h-8 w-8"
+                          onClick={async () => {
+                            if (await confirm({ title: 'Supprimer cette mesure ?', message: formatLongDate(b.date), confirmLabel: 'Supprimer', danger: true })) deleteBody(b.id);
+                          }}
+                        >
+                          <Trash2 size={15} />
+                        </IconButton>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             {list.length > 10 && (
@@ -232,13 +291,12 @@ function BodyForm({ onClose }: { onClose: () => void }) {
   const today = useToday();
   const body = useAppStore((s) => s.logs.body);
   const add = useAppStore((s) => s.addBodyMeasurement);
-  const last = body[body.length - 1];
   const [date, setDate] = useState(today);
   const [values, setValues] = useState<Record<string, string>>({});
 
   const save = () => {
     const m: Omit<BodyMeasurement, 'id'> = { date };
-    for (const x of METRICS) {
+    for (const x of BODY_METRICS) {
       const n = parseNumberInput(values[x.key] ?? '');
       if (n !== null) {
         if (n <= 0 || n > 500) return toast(`${x.label} : valeur invalide.`, 'error');
@@ -252,6 +310,23 @@ function BodyForm({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
+  const input = (x: (typeof BODY_METRICS)[number]) => {
+    const last = latestValue(body, x.key);
+    return (
+      <Field key={x.key} label={`${x.label} (${x.unit})`}>
+        {(id) => (
+          <Input
+            id={id}
+            inputMode="decimal"
+            placeholder={last ? formatNumber(last.value) : ''}
+            value={values[x.key] ?? ''}
+            onChange={(e) => setValues({ ...values, [x.key]: e.target.value })}
+          />
+        )}
+      </Field>
+    );
+  };
+
   return (
     <Modal
       open
@@ -263,25 +338,16 @@ function BodyForm({ onClose }: { onClose: () => void }) {
         </Button>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         <Field label="Date">{(id) => <Input id={id} type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />}</Field>
-        <div className="grid grid-cols-2 gap-3">
-          {METRICS.map((x) => (
-            <Field key={x.key} label={`${x.label} (${x.unit})${x.key === 'weight' ? '' : ' — opt.'}`}>
-              {(id) => (
-                <Input
-                  id={id}
-                  inputMode="decimal"
-                  placeholder={last?.[x.key] !== undefined ? formatNumber(last[x.key]!) : ''}
-                  value={values[x.key] ?? ''}
-                  onChange={(e) => setValues({ ...values, [x.key]: e.target.value })}
-                />
-              )}
-            </Field>
-          ))}
+        <p className="-mt-2 text-xs text-muted">Tous les champs sont facultatifs : remplissez seulement ce que vous mesurez. En gris, votre dernière valeur.</p>
+        <div className="grid grid-cols-2 gap-3">{BODY_METRICS.filter((x) => x.unit !== 'cm').map(input)}</div>
+        <div>
+          <p className="mb-2 text-sm font-semibold">Mensurations</p>
+          <div className="grid grid-cols-2 gap-3">{BODY_METRICS.filter((x) => x.unit === 'cm').map(input)}</div>
         </div>
         <p className="flex items-center gap-2 text-xs text-muted">
-          <Ruler size={14} /> Mesurez toujours au même moment (ex. le matin à jeun) pour des comparaisons fiables.
+          <Ruler size={14} /> Mesurez au même moment (le matin à jeun), au même endroit du muscle, ruban à plat sans serrer.
         </p>
       </div>
     </Modal>
@@ -429,6 +495,7 @@ function JournalTab() {
 
   return (
     <>
+      <WeeklyReview />
       <Segmented
         value={filter}
         onChange={(f) => {
@@ -459,7 +526,7 @@ function JournalTab() {
                 <Scale size={18} className="shrink-0 text-accent" />
                 <p className="text-sm">
                   Mesure :{' '}
-                  {METRICS.filter((x) => b[x.key] !== undefined)
+                  {BODY_METRICS.filter((x) => b[x.key] !== undefined)
                     .map((x) => `${x.label.toLowerCase()} ${formatNumber(b[x.key]!)}\u00a0${x.unit}`)
                     .join(' · ')}
                 </p>

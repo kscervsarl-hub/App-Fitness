@@ -78,6 +78,19 @@ export function PlansPreview({
         <>
           <Diff before={count(current.diet.meals.length, 'repas', 'repas')} after={count(incoming.diet.meals.length, 'repas', 'repas')} />
           <p className="mt-1 text-xs text-muted">{incoming.diet.meals.map((m) => m.name).join(' · ') || 'Aucun repas'}</p>
+          {incoming.diet.targets && (
+            <p className="mt-1 text-xs">
+              Objectifs :{' '}
+              {[
+                incoming.diet.targets.calories && `${formatNumber(incoming.diet.targets.calories)} kcal`,
+                incoming.diet.targets.protein && `P ${incoming.diet.targets.protein} g`,
+                incoming.diet.targets.carbs && `G ${incoming.diet.targets.carbs} g`,
+                incoming.diet.targets.fat && `L ${incoming.diet.targets.fat} g`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
         </>
       ),
     });

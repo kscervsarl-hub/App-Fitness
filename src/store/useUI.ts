@@ -18,8 +18,8 @@ interface UIState {
   /** Vrai si l'utilisateur a navigué dans l'app (le bouton retour peut alors utiliser l'historique). */
   hasInternalHistory: boolean;
   selectedWorkoutId: ID | null;
-  dietTab: 'diet' | 'supplements';
-  progressTab: 'body' | 'loads' | 'journal';
+  dietTab: 'diet' | 'macros' | 'supplements';
+  progressTab: 'body' | 'loads' | 'photos' | 'journal';
   navigate(route: Route): void;
   selectWorkout(id: ID | null): void;
   setDietTab(t: UIState['dietTab']): void;

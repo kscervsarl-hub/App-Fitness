@@ -34,7 +34,7 @@ const KIND_SECTIONS: Record<GeneratorKind, PlanSection[]> = {
 
 type Phase = 'form' | 'loading' | 'preview' | 'error';
 
-export function AIGenerator({ kind, onClose }: { kind: GeneratorKind; onClose: () => void }) {
+export function AIGenerator({ kind, onClose, initialExtra = '' }: { kind: GeneratorKind; onClose: () => void; initialExtra?: string }) {
   const apiKey = useAI((s) => s.apiKey);
   const model = useAI((s) => s.model);
   const profile = useAI((s) => s.profile);
@@ -50,7 +50,7 @@ export function AIGenerator({ kind, onClose }: { kind: GeneratorKind; onClose: (
   const [sections, setSections] = useState<PlanSection[]>(KIND_SECTIONS[kind]);
   const [withSupplements, setWithSupplements] = useState(false);
   const [useCurrent, setUseCurrent] = useState(logs.workouts.length > 0 || plans.training.workouts.length > 0);
-  const [extra, setExtra] = useState('');
+  const [extra, setExtra] = useState(initialExtra);
   const [refinement, setRefinement] = useState('');
   const [phase, setPhase] = useState<Phase>('form');
   const [progress, setProgress] = useState(0);

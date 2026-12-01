@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Beef, Clock, Flame, MessageSquareText, Pencil, Pill, Plus, Settings2, Sparkles, Trash2, UtensilsCrossed } from 'lucide-react';
+import { ArrowDown, ArrowUp, Beef, Clock, Flame, MessageSquareText, Pencil, PieChart, Pill, Plus, Settings2, Sparkles, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { confirm } from '../../components/Confirm';
 import { Header } from '../../components/Header';
@@ -12,6 +12,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
 import { useUI } from '../../store/useUI';
 import { AIGenerator } from '../ai/AIGenerator';
+import { NutritionTab } from '../nutrition/NutritionTab';
 
 export function DietPage() {
   const tab = useUI((s) => s.dietTab);
@@ -19,7 +20,7 @@ export function DietPage() {
   const [editMode, setEditMode] = useState(false);
   return (
     <>
-      <Header title="Diète & Suppléments" subtitle="Cases réinitialisées chaque jour à minuit" />
+      <Header title="Diète & Suppléments" subtitle="Repas, calories, macros et suppléments" />
       <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-4">
         <div className="flex items-center gap-2">
           <Segmented
@@ -27,10 +28,12 @@ export function DietPage() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'diet', label: <><UtensilsCrossed size={16} /> Diète</> },
-              { value: 'supplements', label: <><Pill size={16} /> Suppléments</> },
+              { value: 'diet', label: <><UtensilsCrossed size={16} className="hidden min-[400px]:block" /> Diète</> },
+              { value: 'macros', label: <><PieChart size={16} className="hidden min-[400px]:block" /> Macros</> },
+              { value: 'supplements', label: <><Pill size={16} className="hidden min-[400px]:block" /> Suppl.</> },
             ]}
           />
+          {tab !== 'macros' && (
           <IconButton
             label={editMode ? 'Terminer la modification du plan' : 'Modifier le plan'}
             tone="secondary"
@@ -39,14 +42,21 @@ export function DietPage() {
           >
             <Settings2 size={20} />
           </IconButton>
+          )}
         </div>
-        {editMode && (
+        {editMode && tab !== 'macros' && (
           <p className="animate-fade rounded-xl border border-blue/30 bg-blue/10 px-3 py-2 text-sm text-blue-strong">
             Mode édition du plan : ajoutez, modifiez, réordonnez ou supprimez. L’historique d’adhérence n’est pas affecté.
           </p>
         )}
-        <AIButton />
-        {tab === 'diet' ? <DietTab editMode={editMode} /> : <SupplementsTab editMode={editMode} />}
+        {tab === 'macros' ? (
+          <NutritionTab />
+        ) : (
+          <>
+            <AIButton />
+            {tab === 'diet' ? <DietTab editMode={editMode} /> : <SupplementsTab editMode={editMode} />}
+          </>
+        )}
       </main>
     </>
   );
@@ -145,6 +155,11 @@ function DietTab({ editMode }: { editMode: boolean }) {
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {m.calories !== undefined && <Badge tone="warning">{formatNumber(m.calories)} kcal</Badge>}
                     {m.protein !== undefined && <Badge tone="danger">{formatNumber(m.protein)} g protéines</Badge>}
+                    {(m.carbs !== undefined || m.fat !== undefined) && (
+                      <Badge>
+                        {[m.carbs !== undefined && `G ${formatNumber(m.carbs)} g`, m.fat !== undefined && `L ${formatNumber(m.fat)} g`].filter(Boolean).join(' · ')}
+                      </Badge>
+                    )}
                   </div>
                 )}
               </div>
@@ -212,6 +227,8 @@ function MealForm({ meal, onClose }: { meal: Meal | null; onClose: () => void })
   const [foods, setFoods] = useState(meal?.foods ?? '');
   const [kcal, setKcal] = useState(meal?.calories?.toString() ?? '');
   const [prot, setProt] = useState(meal?.protein?.toString() ?? '');
+  const [carbs, setCarbs] = useState(meal?.carbs?.toString() ?? '');
+  const [fat, setFat] = useState(meal?.fat?.toString() ?? '');
 
   const save = () => {
     if (!name.trim()) return toast('Donnez un nom au repas.', 'error');
@@ -224,6 +241,8 @@ function MealForm({ meal, onClose }: { meal: Meal | null; onClose: () => void })
       foods: foods.trim(),
       calories: calories ?? undefined,
       protein: protein ?? undefined,
+      carbs: parseNumberInput(carbs) ?? undefined,
+      fat: parseNumberInput(fat) ?? undefined,
     });
     toast(meal ? 'Repas mis à jour.' : 'Repas ajouté au plan.');
     onClose();
@@ -271,7 +290,10 @@ function MealForm({ meal, onClose }: { meal: Meal | null; onClose: () => void })
         <div className="grid grid-cols-2 gap-3">
           <Field label="Calories (kcal)">{(id) => <Input id={id} inputMode="numeric" value={kcal} placeholder="Optionnel" onChange={(e) => setKcal(e.target.value)} />}</Field>
           <Field label="Protéines (g)">{(id) => <Input id={id} inputMode="decimal" value={prot} placeholder="Optionnel" onChange={(e) => setProt(e.target.value)} />}</Field>
+          <Field label="Glucides (g)">{(id) => <Input id={id} inputMode="decimal" value={carbs} placeholder="Optionnel" onChange={(e) => setCarbs(e.target.value)} />}</Field>
+          <Field label="Lipides (g)">{(id) => <Input id={id} inputMode="decimal" value={fat} placeholder="Optionnel" onChange={(e) => setFat(e.target.value)} />}</Field>
         </div>
+        <p className="text-xs text-muted">Ces valeurs s’ajoutent à l’onglet Macros quand vous cochez le repas.</p>
       </div>
     </Modal>
   );

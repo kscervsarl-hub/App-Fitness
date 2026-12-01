@@ -57,6 +57,24 @@ export interface Meal {
   foods: string;
   calories?: number;
   protein?: number;
+  carbs?: number;
+  fat?: number;
+}
+
+/** Valeurs nutritionnelles (kcal et grammes). */
+export interface Macros {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+/** Objectifs nutritionnels quotidiens (tous facultatifs). */
+export interface MacroTargets {
+  calories?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
 }
 
 export interface Supplement {
@@ -70,7 +88,7 @@ export interface Supplement {
 
 export interface Plans {
   training: TrainingPlan;
-  diet: { meals: Meal[] };
+  diet: { meals: Meal[]; targets?: MacroTargets };
   supplements: Supplement[];
   hydration: { goalMl: number };
 }
@@ -104,10 +122,43 @@ export interface WorkoutLog {
   note?: string;
 }
 
+export type FoodSource = 'barcode' | 'photo' | 'manual' | 'recent';
+
+/** Aliment ajouté au journal du jour (en plus des repas du plan cochés). */
+export interface FoodEntry {
+  id: ID;
+  name: string;
+  brand?: string;
+  source: FoodSource;
+  /** Quantité consommée en grammes (si connue). */
+  grams?: number;
+  calories: number;
+  protein: number;
+  carbs?: number;
+  fat?: number;
+  /** Valeurs pour 100 g, pour pouvoir changer la quantité ou réajouter l'aliment. */
+  per100?: Macros;
+  barcode?: string;
+  addedAt: string;
+}
+
+/** Repas du plan coché ce jour-là, avec un instantané de ses valeurs nutritionnelles. */
+export interface DailyMealEntry {
+  done: boolean;
+  note?: string;
+  name: string;
+  calories?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+}
+
 export interface DailyLog {
   date: ISODate;
   /** Repas validés et notes d'écart, par identifiant de repas. */
-  meals: Record<ID, { done: boolean; note?: string; name: string }>;
+  meals: Record<ID, DailyMealEntry>;
+  /** Aliments ajoutés (code-barres, photo, saisie manuelle). */
+  foods?: FoodEntry[];
   supplements: Record<ID, { done: boolean; name: string }>;
   waterMl: number;
   /** Instantanés du plan au moment de la saisie, pour calculer l'adhérence passée. */
@@ -129,12 +180,34 @@ export interface BodyMeasurement {
   arm?: number;
   chest?: number;
   thigh?: number;
+  calf?: number;
+  hips?: number;
+  shoulders?: number;
+  neck?: number;
+  forearm?: number;
+}
+
+export type BodyMetricKey = Exclude<keyof BodyMeasurement, 'id' | 'date'>;
+
+/** Bilan hebdomadaire généré par l'IA, conservé dans l'historique. */
+export interface AIReview {
+  id: ID;
+  createdAt: string;
+  periodStart: ISODate;
+  periodEnd: ISODate;
+  model: string;
+  summary: string;
+  positives: string[];
+  improvements: string[];
+  recommendations: string[];
+  costUsd?: number;
 }
 
 export interface Logs {
   workouts: WorkoutLog[];
   daily: Record<ISODate, DailyLog>;
   body: BodyMeasurement[];
+  reviews: AIReview[];
 }
 
 // ──────────────────────────────────────────────────── Settings & session ──
@@ -176,6 +249,18 @@ export interface PlanExport {
   plans: Plans;
 }
 
+export type PhotoPose = 'front' | 'side' | 'back' | 'other';
+
+/** Photo de progression telle qu'exportée dans une sauvegarde complète. */
+export interface PhotoExport {
+  id: ID;
+  date: ISODate;
+  pose: PhotoPose;
+  note?: string;
+  /** Image encodée (data:image/jpeg;base64,…). */
+  dataUrl: string;
+}
+
 export interface BackupExport {
   type: typeof BACKUP_EXPORT_TYPE;
   version: number;
@@ -183,4 +268,6 @@ export interface BackupExport {
   plans: Plans;
   logs: Logs;
   settings?: Settings;
+  /** Photos de progression (facultatif : stockées à part, dans IndexedDB). */
+  photos?: PhotoExport[];
 }

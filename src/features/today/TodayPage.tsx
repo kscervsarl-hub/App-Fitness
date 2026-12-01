@@ -7,6 +7,8 @@ import { todayProgress } from '../../lib/history';
 import { daysBetween, formatLongDate, formatNumber, relativeDay, weekdayOf } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
 import { useUI } from '../../store/useUI';
+import { dayTotals, resolveTargets } from '../../lib/nutrition';
+import { MACRO_COLORS, MacroBar } from '../nutrition/MacroBar';
 
 export function TodayPage() {
   const today = useToday();
@@ -21,6 +23,7 @@ export function TodayPage() {
       <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-4">
         <PlannedWorkoutCard today={today} />
         <GaugesCard progress={progress} />
+        <NutritionCard today={today} />
         <WaterCard today={today} waterMl={progress.waterMl} goal={progress.waterGoal} />
         <DayNoteCard today={today} />
         <WeekStats today={today} />
@@ -334,6 +337,34 @@ function WeekStats({ today }: { today: string }) {
           </div>
         </div>
         <ChevronRight size={18} className="shrink-0 text-muted" />
+      </Card>
+    </button>
+  );
+}
+
+function NutritionCard({ today }: { today: string }) {
+  const plans = useAppStore((s) => s.plans);
+  const daily = useAppStore((s) => s.logs.daily[today]);
+  const navigate = useUI((s) => s.navigate);
+  const setDietTab = useUI((s) => s.setDietTab);
+  const totals = dayTotals(daily);
+  const targets = resolveTargets(plans);
+  return (
+    <button
+      type="button"
+      className="text-left"
+      onClick={() => {
+        setDietTab('macros');
+        navigate('diet');
+      }}
+    >
+      <Card className="transition hover:border-muted/50">
+        <SectionTitle action={<ChevronRight size={18} className="text-muted" />}>Calories & macros</SectionTitle>
+        <div className="flex flex-col gap-2.5">
+          <MacroBar label="Calories" value={totals.calories} target={targets.calories} color="var(--accent)" unit="kcal" />
+          <MacroBar label="Protéines" value={totals.protein} target={targets.protein} color={MACRO_COLORS.protein} />
+        </div>
+        {totals.entries === 0 && <p className="mt-2 text-xs text-muted">Cochez vos repas ou ajoutez un aliment (code-barres, photo, saisie).</p>}
       </Card>
     </button>
   );

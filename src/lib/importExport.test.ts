@@ -27,6 +27,7 @@ const sampleLogs: Logs = {
     },
   },
   body: [{ id: 'b1', date: '2026-11-20', weight: 80.5 }],
+  reviews: [],
 };
 
 describe('export / import aller-retour', () => {
@@ -137,5 +138,48 @@ describe('messages d’erreur explicites', () => {
   it('refuse une sauvegarde sans historique', () => {
     const r = parseImport(JSON.stringify({ type: 'fittrack-backup', plans: createDefaultPlans() }), 'backup');
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('nouvelles données (macros, aliments, mesures, bilans, photos)', () => {
+  it('importe objectifs et macros des repas', () => {
+    const r = parseImport(JSON.stringify({ diet: { targets: { calories: 2800, protein: 170, glucides: 320, lipides: 80 }, meals: [{ name: 'Déjeuner', calories: 800, protein: 50, carbs: 90, fat: 20 }] } }), 'plans');
+    expect(r.ok).toBe(true);
+    if (r.ok && r.mode === 'plans') {
+      expect(r.plans.diet!.targets).toEqual({ calories: 2800, protein: 170, carbs: 320, fat: 80 });
+      expect(r.plans.diet!.meals[0]).toMatchObject({ carbs: 90, fat: 20 });
+    }
+  });
+
+  it('restaure aliments, nouvelles mesures, bilans et photos', () => {
+    const logs: Logs = {
+      ...sampleLogs,
+      daily: {
+        '2026-11-20': {
+          ...sampleLogs.daily['2026-11-20'],
+          meals: { m_lunch: { done: true, name: 'Déjeuner', calories: 800, protein: 50 } },
+          foods: [{ id: 'f1', name: 'Skyr', source: 'barcode', barcode: '3033490004743', grams: 150, calories: 90, protein: 15, carbs: 6, fat: 0.3, per100: { calories: 60, protein: 10, carbs: 4, fat: 0.2 }, addedAt: '2026-11-20T10:00:00.000Z' }],
+        },
+      },
+      body: [{ id: 'b1', date: '2026-11-20', weight: 80.5, calf: 38, neck: 39.5, shoulders: 120, hips: 98, forearm: 31 }],
+      reviews: [{ id: 'r1', createdAt: '2026-11-21T08:00:00.000Z', periodStart: '2026-11-14', periodEnd: '2026-11-20', model: 'claude-sonnet-5-5', summary: 'Bonne semaine.', positives: ['Régularité'], improvements: ['Sommeil'], recommendations: ['Coucher 23 h'], costUsd: 0.03 }],
+    };
+    const photos = [{ id: 'p1', date: '2026-11-20', pose: 'front' as const, dataUrl: 'data:image/jpeg;base64,AAAA' }];
+    const r = parseImport(stringify(buildBackupExport(createDefaultPlans(), logs, createDefaultSettings(), photos)), 'backup');
+    expect(r.ok).toBe(true);
+    if (r.ok && r.mode === 'backup') {
+      expect(r.logs).toEqual(logs);
+      expect(r.photos).toEqual(photos);
+    }
+  });
+
+  it('accepte une ancienne sauvegarde sans bilans ni photos', () => {
+    const old = { type: 'fittrack-backup', version: 1, plans: createDefaultPlans(), logs: { workouts: [], daily: {}, body: [] } };
+    const r = parseImport(JSON.stringify(old), 'backup');
+    expect(r.ok).toBe(true);
+    if (r.ok && r.mode === 'backup') {
+      expect(r.logs.reviews).toEqual([]);
+      expect(r.photos).toBeUndefined();
+    }
   });
 });

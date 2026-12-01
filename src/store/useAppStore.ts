@@ -3,8 +3,12 @@ import { immer } from 'zustand/middleware/immer';
 import type { Draft } from 'immer';
 import { createDefaultPlans, createEmptyLogs, createEmptySession } from '../lib/defaults';
 import { effectiveSets } from '../lib/history';
+import { mealSnapshot } from '../lib/nutrition';
 import type {
+  AIReview,
   BodyMeasurement,
+  FoodEntry,
+  MacroTargets,
   DailyLog,
   Exercise,
   ID,
@@ -71,6 +75,14 @@ interface Actions {
   deleteWorkoutLog(id: ID): void;
   addBodyMeasurement(m: Omit<BodyMeasurement, 'id'>): void;
   deleteBodyMeasurement(id: ID): void;
+  // Nutrition
+  setDietTargets(targets: MacroTargets | undefined): void;
+  addFood(date: ISODate, food: Omit<FoodEntry, 'id' | 'addedAt'>): void;
+  updateFood(date: ISODate, id: ID, patch: Partial<Omit<FoodEntry, 'id'>>): void;
+  deleteFood(date: ISODate, id: ID): void;
+  // Bilans IA
+  addReview(review: AIReview): void;
+  deleteReview(id: ID): void;
   // Réglages, import, réinitialisation
   updateSettings(patch: Partial<Settings>): void;
   replacePlans(partial: Partial<Plans>): void;
@@ -114,7 +126,10 @@ function snapshotDay(s: S, d: Draft<DailyLog>) {
   d.waterGoalMl = s.plans.hydration.goalMl;
   // Ne garde que les cases des éléments encore au plan (les notes d'écart restent).
   for (const id of Object.keys(d.meals)) {
-    if (!s.plans.diet.meals.some((m) => m.id === id) && !d.meals[id].note) delete d.meals[id];
+    const meal = s.plans.diet.meals.find((m) => m.id === id);
+    if (!meal && !d.meals[id].note) delete d.meals[id];
+    // Repas cochés : met à jour l'instantané nutritionnel si le plan a changé dans la journée.
+    else if (meal && d.meals[id].done) Object.assign(d.meals[id], { calories: undefined, protein: undefined, carbs: undefined, fat: undefined }, mealSnapshot(meal));
   }
   for (const id of Object.keys(d.supplements)) {
     if (!s.plans.supplements.some((x) => x.id === id)) delete d.supplements[id];
@@ -280,9 +295,12 @@ export const useAppStore = create<Store>()(
     toggleMeal: (date, mealId) =>
       set((s) => {
         const d = ensureDay(s, date);
-        const name = s.plans.diet.meals.find((m) => m.id === mealId)?.name ?? d.meals[mealId]?.name ?? '';
+        const meal = s.plans.diet.meals.find((m) => m.id === mealId);
+        const name = meal?.name ?? d.meals[mealId]?.name ?? '';
         const cur = d.meals[mealId];
-        d.meals[mealId] = { ...cur, name, done: !cur?.done };
+        const done = !cur?.done;
+        // Coché : on fige les valeurs nutritionnelles du repas pour l'historique.
+        d.meals[mealId] = done ? { ...(cur?.note ? { note: cur.note } : {}), name, done, ...mealSnapshot(meal) } : { ...(cur?.note ? { note: cur.note } : {}), name, done };
       }),
 
     setMealNote: (date, mealId, note) =>
@@ -398,6 +416,35 @@ export const useAppStore = create<Store>()(
       }),
 
     deleteBodyMeasurement: (id) => set((s) => void (s.logs.body = s.logs.body.filter((b) => b.id !== id))),
+
+    // ─────────────────────────────────────────────────────────── Nutrition ──
+    setDietTargets: (targets) =>
+      set((s) => {
+        if (targets && Object.values(targets).some((v) => v !== undefined)) s.plans.diet.targets = targets;
+        else delete s.plans.diet.targets;
+      }),
+
+    addFood: (date, food) =>
+      set((s) => {
+        const d = ensureDay(s, date);
+        (d.foods ??= []).push({ ...food, id: uid('food'), addedAt: new Date().toISOString() });
+      }),
+
+    updateFood: (date, id, patch) =>
+      set((s) => {
+        const f = s.logs.daily[date]?.foods?.find((x) => x.id === id);
+        if (f) Object.assign(f, patch);
+      }),
+
+    deleteFood: (date, id) =>
+      set((s) => {
+        const d = s.logs.daily[date];
+        if (d?.foods) d.foods = d.foods.filter((f) => f.id !== id);
+      }),
+
+    // ─────────────────────────────────────────────────────────── Bilans IA ──
+    addReview: (review) => set((s) => void s.logs.reviews.push(review)),
+    deleteReview: (id) => set((s) => void (s.logs.reviews = s.logs.reviews.filter((r) => r.id !== id))),
 
     // ─────────────────────────────────────── Réglages, import, réinitialisation ──
     updateSettings: (patch) => set((s) => void Object.assign(s.settings, patch)),

@@ -53,6 +53,7 @@ export function loadLogs(): Logs {
     workouts: Array.isArray(v.workouts) ? (v.workouts as Logs['workouts']) : d.workouts,
     daily: isObj(v.daily) ? (v.daily as Logs['daily']) : d.daily,
     body: Array.isArray(v.body) ? (v.body as Logs['body']) : d.body,
+    reviews: Array.isArray(v.reviews) ? (v.reviews as Logs['reviews']) : d.reviews,
   };
 }
 

@@ -9,7 +9,11 @@ export interface Series {
   unit: string;
   /** Lavis à ~10 % sous la courbe (une seule série par graphique). */
   area?: boolean;
+  /** Affiche le signe (+/−), pour les variations. */
+  signed?: boolean;
 }
+
+const fmtValue = (v: number, signed?: boolean, decimals = 2) => `${signed && v > 0 ? '+' : ''}${formatNumber(v, decimals)}`;
 
 export type TrendPoint = { t: number } & Record<string, number | null | undefined>;
 
@@ -36,7 +40,7 @@ function ChartTooltip({ active, payload, label, series }: TooltipProps) {
           <div key={s.key} className="flex items-center gap-2">
             <span className="h-0.5 w-3 rounded-full" style={{ background: s.color }} />
             <span className="tabular font-semibold text-fg">
-              {formatNumber(p.value, 2)} {s.unit}
+              {fmtValue(p.value, s.signed)} {s.unit}
             </span>
             <span className="text-muted">{s.name}</span>
           </div>
@@ -46,14 +50,26 @@ function ChartTooltip({ active, payload, label, series }: TooltipProps) {
   );
 }
 
-export function TrendChart({ data, series, height = 220 }: { data: TrendPoint[]; series: Series[]; height?: number }) {
+export function TrendChart({
+  data,
+  series,
+  height = 220,
+  endLabels = true,
+}: {
+  data: TrendPoint[];
+  series: Series[];
+  height?: number;
+  /** Valeur écrite au bout de chaque courbe (à couper quand plusieurs courbes se croisent). */
+  endLabels?: boolean;
+}) {
   const showAllDots = data.length <= 16;
+  const signed = series.some((s) => s.signed);
   const lastIndex = data.length - 1;
 
   return (
     <div style={{ height }} className="-ml-2">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 12, right: 52, bottom: 0, left: 0 }}>
+        <ComposedChart data={data} margin={{ top: 12, right: endLabels ? 52 : 12, bottom: 0, left: 0 }}>
           <defs>
             {series.map((s) => (
               <linearGradient key={s.key} id={`fill-${s.key}`} x1="0" y1="0" x2="0" y2="1">
@@ -80,7 +96,7 @@ export function TrendChart({ data, series, height = 220 }: { data: TrendPoint[];
             tick={{ fill: 'var(--muted)', fontSize: 11 }}
             axisLine={false}
             tickLine={false}
-            tickFormatter={(v: number) => formatNumber(v, 1)}
+            tickFormatter={(v: number) => fmtValue(v, signed, 1)}
             domain={[
               (min: number) => Math.floor(min - Math.max(1, Math.abs(min) * 0.02)),
               (max: number) => Math.ceil(max + Math.max(1, Math.abs(max) * 0.02)),
@@ -113,14 +129,16 @@ export function TrendChart({ data, series, height = 220 }: { data: TrendPoint[];
               dot={(props: { cx?: number; cy?: number; index?: number; value?: number | null }) => {
                 const { cx, cy, index, value } = props;
                 if (cx === undefined || cy === undefined || value === null || value === undefined) return <g key={`d-${s.key}-${index}`} />;
-                const isLast = index === lastIndex;
+                // Dernier point *de cette série* (les séries peuvent avoir des trous).
+                const lastOfSeries = data.reduce((acc, d, i) => (d[s.key] !== null && d[s.key] !== undefined ? i : acc), lastIndex);
+                const isLast = index === lastOfSeries;
                 if (!isLast && !showAllDots) return <g key={`d-${s.key}-${index}`} />;
                 return (
                   <g key={`d-${s.key}-${index}`}>
                     <circle cx={cx} cy={cy} r={4} fill={s.color} stroke="var(--surface)" strokeWidth={2} />
-                    {isLast && (
+                    {isLast && endLabels && (
                       <text x={cx + 9} y={cy + 4} fill="var(--text)" fontSize={12} fontWeight={600}>
-                        {formatNumber(value, 1)}
+                        {fmtValue(value, s.signed, 1)}
                       </text>
                     )}
                   </g>

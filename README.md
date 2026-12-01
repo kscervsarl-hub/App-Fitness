@@ -4,8 +4,9 @@ Application web progressive (PWA) en français, mobile-first, pour suivre au quo
 
 - **l'entraînement** : programme, séances, charges série par série, minuteur de repos ;
 - **la diète** et **la supplémentation** : validation quotidienne, écarts, adhérence ;
+- **les calories et macros** : journal du jour, scan de code-barres, photo de repas analysée par IA ;
 - **l'hydratation** ;
-- **la progression** : poids, masse grasse, mensurations, courbes de charges, journal.
+- **la progression** : poids, masse grasse, 9 mensurations, photos avant/après, courbes de charges, journal et bilan hebdomadaire par IA.
 
 L'application est pensée pour **faire évoluer ses programmes dans le temps** (nouveau cycle, nouvelle diète, nouveaux suppléments) **sans jamais perdre l'historique**.
 
@@ -42,6 +43,7 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
 ### Aujourd'hui
 - Date du jour et **séance prévue** selon le planning hebdomadaire du plan actif (ou jour de repos), avec bouton pour commencer / reprendre.
 - **Jauges circulaires** : % de repas validés, % de suppléments pris, hydratation.
+- **Calories & macros** du jour par rapport à l'objectif (raccourci vers l'onglet Macros).
 - **Hydratation** : boutons +250 ml / +500 ml (et −250 ml pour corriger), objectif personnalisable.
 - **Note du jour** : énergie et sommeil (1 à 5) + texte libre, enregistrés automatiquement.
 
@@ -50,6 +52,7 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
 - Onglet **Séance** : choix de la séance, saisie **charge / répétitions / série validée** pour chaque série, ajout de séries supplémentaires.
 - **« Dernière fois : 3×10 à 40 kg »** sous chaque exercice, pour la surcharge progressive. Le lien se fait par **nom d'exercice** : il survit aux changements de cycle.
 - Colonne « Précédent » et valeurs de la dernière séance en indication ; valider une série vide reprend automatiquement ces valeurs.
+- **Objectif de surcharge progressive** sous chaque exercice (« double progression ») : quand toutes les séries prévues atteignent le haut de la fourchette, l'app propose d'augmenter la charge (+2,5 kg, ou +1 kg sous 20 kg) ; sinon, d'ajouter une répétition ou de consolider. Les cases kg/reps sont préremplies en gris avec cet objectif, et valider une série vide le reprend.
 - **Minuteur de repos** (clic sur « Repos 2 min » ou lancement automatique à la validation d'une série) : ±15 s, pause, alerte sonore + vibration + signal visuel. Il reste actif quand on change d'onglet.
 - **Notes techniques** par exercice (ex. « banc au cran 3 »), conservées dans le plan.
 - **Terminer la séance** : enregistrement daté dans l'historique, bilan (durée, séries, volume) et détection des **records de charge**.
@@ -61,14 +64,24 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
 - **Remise à zéro automatique à minuit** : les cases sont indexées par date, l'historique de chaque jour est conservé.
 - Graphique d'**adhérence sur 14 jours** et moyenne sur 7 jours.
 
+### Calories & macros (onglet Diète & Suppl. › Macros)
+- **Bilan du jour** : calories, protéines, glucides et lipides par rapport aux **objectifs** (saisis, suggérés depuis votre profil, générés par l'IA, ou à défaut la somme des repas du plan). Navigation vers les jours précédents pour compléter un oubli.
+- **Repas du plan cochés** : leurs valeurs (calories, protéines, glucides, lipides) s'ajoutent automatiquement et sont figées dans l'historique.
+- **Code-barres** : scan avec la caméra (détecteur natif sur Android, bibliothèque ZXing ailleurs) ou saisie du code, puis recherche dans **Open Food Facts** (gratuit) ; choix de la quantité (portion du fabricant, 50 g, 100 g…). Produit inconnu → saisie manuelle.
+- **Photo de repas (IA)** : l'IA identifie les aliments et estime quantités, calories et macros ; tout est modifiable avant l'ajout (changer les grammes recalcule les valeurs). La photo n'est pas conservée. Environ 1 centime par photo.
+- **Saisie manuelle** (calories calculées depuis les macros si besoin) et **ajout rapide** des aliments récents.
+- **Historique** des calories sur 14 jours avec ligne d'objectif, moyennes calories et protéines sur 7 jours.
+
 ### Progression & Notes
-- **Mesures corporelles** : poids, % de masse grasse, tour de taille, bras, poitrine, cuisse, à une date donnée.
-- **Graphiques interactifs** (Recharts) : évolution de chaque mesure, et progression des charges par exercice (charge max + 1RM estimé), avec filtres de période.
+- **Mesures corporelles** : poids, % de masse grasse et 9 mensurations (taille, hanches, poitrine, épaules, cou, bras, avant-bras, cuisse, mollet), à une date donnée.
+- **Graphiques interactifs** (Recharts) : évolution de chaque mesure ; mode **Comparer** jusqu'à 4 mesures en % d'évolution (unités différentes sur une même échelle) ; progression des charges par exercice (charge max + 1RM estimé), avec filtres de période.
+- **Photos de progression** (face, profil, dos) : galerie, **comparaison avant/après** avec écart en jours et en kg. Stockées sur l'appareil (IndexedDB), incluses dans la sauvegarde complète.
+- **Bilan de la semaine (IA)** : analyse des 7 derniers jours (séances et charges comparées à la fois précédente, calories, adhérence, eau, poids, mesures, ressentis, suivi du bilan précédent) → points forts, points à améliorer, recommandations. Bouton **« Ajuster mon programme »** qui transmet les recommandations au générateur. Bilans conservés dans l'historique.
 - **Journal** chronologique des séances terminées (détail dépliable), notes du jour, écarts alimentaires et mesures.
 
 ### Réglages · Gestion des plans & sauvegardes (icône ⚙ en haut)
 - **Exporter le plan actuel** (entraînement, diète, suppléments, objectif d'eau — sans historique) : copier, télécharger, ou **copier avec les instructions pour une IA**.
-- **Exporter la sauvegarde complète** (plans + historique + mesures).
+- **Exporter la sauvegarde complète** (plans + historique + mesures + bilans ; photos de progression en option dans le fichier téléchargé).
 - **Importer** (coller un JSON ou choisir un fichier `.json`), avec détection automatique du type de fichier :
   - **Option 1 — Mettre à jour uniquement les plans** (recommandé pour un nouveau cycle) : remplace les sections présentes (séances, repas, suppléments, hydratation — au choix via des cases à cocher) **sans toucher à l'historique**.
   - **Option 2 — Restaurer une sauvegarde complète** : remplace toutes les données.
@@ -83,6 +96,7 @@ Génère un programme d'entraînement, une diète (calories et protéines par re
 - **Aperçu avant application :** avis du coach, avant → après, choix des sections à remplacer, et **ajustements en langage naturel** (« remplace le squat par la presse »). Rien n'est modifié tant que vous ne cliquez pas sur *Appliquer le plan*.
 - **Progression réelle :** l'option « Partir de mon programme actuel » envoie vos dernières charges à l'IA pour faire évoluer le cycle (mêmes noms d'exercices → historique conservé).
 - **Filet de sécurité :** le plan d'avant la dernière génération peut être restauré (Réglages › Intelligence artificielle).
+- **Autres usages :** photo de repas (onglet Macros, ≈ 1 centime) et bilan de la semaine (Progression › Journal, quelques centimes).
 - **Coût :** pas d'abonnement, paiement à l'usage. Ordre de grandeur avec Sonnet 5.5 : environ 4 centimes par plan ; le coût de chaque génération et le total du mois sont affichés. Modèles au choix : Haiku 5.5 (le moins cher), Sonnet 5.5 (par défaut), Opus 5.5.
 - **Confidentialité :** la clé est stockée dans le `localStorage` de l'appareil (clé `fittrack:ai:v1`), **jamais dans le code du site ni dans les exports JSON**. Les requêtes partent directement de l'appareil vers Anthropic. Sans clé, l'app fonctionne exactement comme avant (import / export JSON).
 - Les conseils générés sont généraux et ne remplacent pas un avis médical.
@@ -92,15 +106,17 @@ Génère un programme d'entraînement, une diète (calories et protéines par re
 
 ## Organisation des données
 
-Tout est sauvegardé automatiquement dans le `localStorage` du navigateur, dans **quatre clés séparées** :
+Tout est sauvegardé automatiquement dans le `localStorage` du navigateur, dans **des clés séparées** :
 
 | Clé | Contenu | Touché par « Mettre à jour les plans » ? |
 |---|---|---|
 | `fittrack:plans:v1` | **Plans actifs** : programme et planning, repas types, suppléments, objectif d'eau | Oui |
-| `fittrack:logs:v1` | **Historique** : séances terminées (charges), journal quotidien (cases, eau, notes, écarts), mesures corporelles | **Non** |
+| `fittrack:logs:v1` | **Historique** : séances terminées (charges), journal quotidien (cases avec valeurs nutritionnelles figées, aliments ajoutés, eau, notes, écarts), mesures corporelles, bilans IA | **Non** |
 | `fittrack:settings:v1` | Préférences (thème, minuteur) | Non |
 | `fittrack:session:v1` | Brouillon de la séance en cours | Seulement si sa séance disparaît du plan |
 | `fittrack:ai:v1` | Clé API, modèle, profil de génération, compteur de dépenses (**exclu de tous les exports**) | Non |
+
+Les **photos de progression** sont stockées à part, dans IndexedDB (base `fittrack-media`), car le `localStorage` est limité à quelques Mo.
 
 Chaque séance terminée copie le nom des exercices et du cycle : l'historique reste lisible même si le plan correspondant a été supprimé ou remplacé.
 
@@ -140,8 +156,9 @@ C'est le format produit par « Copier / Télécharger le JSON du plan actuel ».
       "schedule": { "0": null, "1": "upper", "2": "lower", "3": null, "4": "upper", "5": "lower", "6": null }
     },
     "diet": {
+      "targets": { "calories": 2800, "protein": 170, "carbs": 330, "fat": 85 },
       "meals": [
-        { "id": "breakfast", "name": "Petit-déjeuner", "time": "07:30", "foods": "Flocons d'avoine, œufs, banane", "calories": 750, "protein": 40 }
+        { "id": "breakfast", "name": "Petit-déjeuner", "time": "07:30", "foods": "Flocons d'avoine, œufs, banane", "calories": 750, "protein": 40, "carbs": 95, "fat": 20 }
       ]
     },
     "supplements": [
@@ -166,6 +183,8 @@ La sauvegarde complète (`"type": "fittrack-backup"`) contient en plus `logs` (`
 - Tailwind CSS 4 (thèmes via variables CSS)
 - Zustand + Immer (état), persistance `localStorage` par bloc
 - Recharts (graphiques, chargé uniquement dans l'onglet Progression)
+- ZXing (lecture des codes-barres quand le navigateur n'a pas de détecteur natif, chargé à la demande) et l'API Open Food Facts
+- IndexedDB (photos de progression)
 - SDK `@anthropic-ai/sdk` (génération de plans par IA, chargé à la demande)
 - vite-plugin-pwa / Workbox (manifeste, service worker, hors ligne)
 - Vitest (tests de l'import/export et des calculs d'historique)
