@@ -75,6 +75,19 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
   - **Aperçu avant application** (avant → après, nombre d'exercices reliés à l'historique), avertissements pour les corrections automatiques, et **erreurs explicites** avec le chemin exact du champ fautif (ex. `training.workouts[0].exercises[2] : « sets » doit être un nombre entre 1 et 20`).
 - Thème, options du minuteur, rechargement du plan d'exemple, effacement des données.
 
+### Intelligence artificielle (facultative)
+Génère un programme d'entraînement, une diète (calories et protéines par repas, hydratation) et des suppléments **directement dans l'app**, via l'API Claude.
+
+- **Mise en route :** Réglages › *Intelligence artificielle* › collez votre clé API Anthropic (`sk-ant-…`, créée sur console.anthropic.com) › « Enregistrer et tester ». Fixez une limite de dépense mensuelle dans la console.
+- **Utilisation :** bouton **« Générer un programme avec l'IA »** (Entraînement › Programme) ou **« Générer diète et suppléments avec l'IA »** (onglet Diète & Suppl.). Renseignez objectif, niveau, jours, matériel, régime, blessures… puis *Générer*.
+- **Aperçu avant application :** avis du coach, avant → après, choix des sections à remplacer, et **ajustements en langage naturel** (« remplace le squat par la presse »). Rien n'est modifié tant que vous ne cliquez pas sur *Appliquer le plan*.
+- **Progression réelle :** l'option « Partir de mon programme actuel » envoie vos dernières charges à l'IA pour faire évoluer le cycle (mêmes noms d'exercices → historique conservé).
+- **Filet de sécurité :** le plan d'avant la dernière génération peut être restauré (Réglages › Intelligence artificielle).
+- **Coût :** pas d'abonnement, paiement à l'usage. Ordre de grandeur avec Sonnet 5.5 : environ 4 centimes par plan ; le coût de chaque génération et le total du mois sont affichés. Modèles au choix : Haiku 5.5 (le moins cher), Sonnet 5.5 (par défaut), Opus 5.5.
+- **Confidentialité :** la clé est stockée dans le `localStorage` de l'appareil (clé `fittrack:ai:v1`), **jamais dans le code du site ni dans les exports JSON**. Les requêtes partent directement de l'appareil vers Anthropic. Sans clé, l'app fonctionne exactement comme avant (import / export JSON).
+- Les conseils générés sont généraux et ne remplacent pas un avis médical.
+
+
 ---
 
 ## Organisation des données
@@ -87,6 +100,7 @@ Tout est sauvegardé automatiquement dans le `localStorage` du navigateur, dans 
 | `fittrack:logs:v1` | **Historique** : séances terminées (charges), journal quotidien (cases, eau, notes, écarts), mesures corporelles | **Non** |
 | `fittrack:settings:v1` | Préférences (thème, minuteur) | Non |
 | `fittrack:session:v1` | Brouillon de la séance en cours | Seulement si sa séance disparaît du plan |
+| `fittrack:ai:v1` | Clé API, modèle, profil de génération, compteur de dépenses (**exclu de tous les exports**) | Non |
 
 Chaque séance terminée copie le nom des exercices et du cycle : l'historique reste lisible même si le plan correspondant a été supprimé ou remplacé.
 
@@ -152,6 +166,7 @@ La sauvegarde complète (`"type": "fittrack-backup"`) contient en plus `logs` (`
 - Tailwind CSS 4 (thèmes via variables CSS)
 - Zustand + Immer (état), persistance `localStorage` par bloc
 - Recharts (graphiques, chargé uniquement dans l'onglet Progression)
+- SDK `@anthropic-ai/sdk` (génération de plans par IA, chargé à la demande)
 - vite-plugin-pwa / Workbox (manifeste, service worker, hors ligne)
 - Vitest (tests de l'import/export et des calculs d'historique)
 

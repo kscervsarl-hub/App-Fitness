@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Beef, Clock, Flame, MessageSquareText, Pencil, Pill, Plus, Settings2, Trash2, UtensilsCrossed } from 'lucide-react';
+import { ArrowDown, ArrowUp, Beef, Clock, Flame, MessageSquareText, Pencil, Pill, Plus, Settings2, Sparkles, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { confirm } from '../../components/Confirm';
 import { Header } from '../../components/Header';
@@ -11,6 +11,7 @@ import { formatNumber, parseISODate, parseNumberInput, WEEKDAYS_SHORT_FR } from 
 import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
 import { useUI } from '../../store/useUI';
+import { AIGenerator } from '../ai/AIGenerator';
 
 export function DietPage() {
   const tab = useUI((s) => s.dietTab);
@@ -44,8 +45,21 @@ export function DietPage() {
             Mode édition du plan : ajoutez, modifiez, réordonnez ou supprimez. L’historique d’adhérence n’est pas affecté.
           </p>
         )}
+        <AIButton />
         {tab === 'diet' ? <DietTab editMode={editMode} /> : <SupplementsTab editMode={editMode} />}
       </main>
+    </>
+  );
+}
+
+function AIButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="blue" block icon={<Sparkles size={18} />} onClick={() => setOpen(true)}>
+        Générer diète et suppléments avec l'IA
+      </Button>
+      {open && <AIGenerator kind="diet" onClose={() => setOpen(false)} />}
     </>
   );
 }

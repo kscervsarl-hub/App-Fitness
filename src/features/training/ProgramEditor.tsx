@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { confirm } from '../../components/Confirm';
 import { NumberCell } from '../../components/NumberCell';
@@ -7,6 +7,7 @@ import type { Exercise, Weekday } from '../../lib/types';
 import { formatRest, WEEKDAYS_FR, WEEK_ORDER } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
+import { AIGenerator } from '../ai/AIGenerator';
 
 export function ProgramEditor() {
   const training = useAppStore((s) => s.plans.training);
@@ -17,6 +18,7 @@ export function ProgramEditor() {
   const duplicateWorkout = useAppStore((s) => s.duplicateWorkout);
   const deleteWorkout = useAppStore((s) => s.deleteWorkout);
   const [editing, setEditing] = useState<string | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
 
   const remove = async (id: string, name: string) => {
     const ok = await confirm({
@@ -33,6 +35,11 @@ export function ProgramEditor() {
 
   return (
     <>
+      <Button variant="blue" block size="lg" icon={<Sparkles size={20} />} onClick={() => setAiOpen(true)}>
+        Générer un programme avec l'IA
+      </Button>
+      {aiOpen && <AIGenerator kind="training" onClose={() => setAiOpen(false)} />}
+
       <Card>
         <Field label="Nom du cycle / programme" hint="Ex. : « Hypertrophie — bloc 2 ». Il est enregistré avec chaque séance terminée.">
           {(id) => <Input id={id} value={training.name} onChange={(e) => setTrainingName(e.target.value)} />}
