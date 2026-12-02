@@ -527,8 +527,14 @@ function AboutCard() {
         setChecking(false);
       }, 2500);
       return;
-    } catch {
-      toast('Vérification impossible (pas de connexion ?).', 'error');
+    } catch (e) {
+      const detail = e instanceof Error ? e.message : String(e);
+      toast(
+        navigator.onLine
+          ? `Vérification impossible : ${detail}. Si le site est privé sur Netlify (cadenas, « Make public »), rendez-le public puis réessayez.`
+          : 'Pas de connexion internet : réessayez une fois connecté.',
+        'error',
+      );
     }
     setChecking(false);
   };
