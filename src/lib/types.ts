@@ -20,6 +20,32 @@ export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 // ─────────────────────────────────────────────────────────────── Plans ──
 
+/** Groupes musculaires affichés sur l'avatar. */
+export type MuscleId =
+  | 'chest'
+  | 'front_delts'
+  | 'side_delts'
+  | 'rear_delts'
+  | 'traps'
+  | 'upper_back'
+  | 'lats'
+  | 'lower_back'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'abs'
+  | 'obliques'
+  | 'glutes'
+  | 'quads'
+  | 'hamstrings'
+  | 'adductors'
+  | 'calves';
+
+export interface MuscleTargets {
+  primary: MuscleId[];
+  secondary: MuscleId[];
+}
+
 export interface Exercise {
   id: ID;
   name: string;
@@ -30,6 +56,10 @@ export interface Exercise {
   restSec: number;
   /** Notes techniques persistantes (ex. « banc au cran 3 »). */
   notes?: string;
+  /** Muscles travaillés (sinon déduits du nom via la bibliothèque d'exercices). */
+  muscles?: MuscleTargets;
+  /** Vidéo de démonstration choisie par l'utilisateur (lien YouTube ou autre). */
+  videoUrl?: string;
 }
 
 export interface Workout {

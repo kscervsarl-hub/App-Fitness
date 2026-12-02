@@ -7,6 +7,10 @@ import type { Exercise, Weekday } from '../../lib/types';
 import { formatRest, WEEKDAYS_FR, WEEK_ORDER } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
+import { MuscleMap } from '../../components/MuscleMap';
+import { exerciseMuscles } from '../../lib/exerciseLibrary';
+import { MUSCLE_IDS, MUSCLE_LABELS } from '../../lib/muscles';
+import type { MuscleId, MuscleTargets } from '../../lib/types';
 import { AIGenerator } from '../ai/AIGenerator';
 
 export function ProgramEditor() {
@@ -279,6 +283,18 @@ function ExerciseRow({
           <Field label="Notes techniques">
             {(id) => <Textarea id={id} rows={2} value={ex.notes ?? ''} placeholder="Ex. : régler le banc au cran 3" onChange={(e) => up({ notes: e.target.value || undefined })} />}
           </Field>
+          <MuscleEditor exercise={ex} onChange={(muscles) => up({ muscles })} />
+          <Field label="Vidéo de démonstration (optionnel)" hint="Collez un lien YouTube : il s’affichera dans la fiche de l’exercice.">
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="url"
+                value={ex.videoUrl ?? ''}
+                placeholder="https://youtu.be/…"
+                onChange={(e) => up({ videoUrl: e.target.value.trim() || undefined })}
+              />
+            )}
+          </Field>
           <Button
             variant="danger"
             size="sm"
@@ -316,5 +332,63 @@ function IntInput({ id, value, min, max, onCommit }: { id: string; value: number
         if (n !== value) onCommit(n);
       }}
     />
+  );
+}
+
+/**
+ * Choix des muscles d'un exercice : chaque puce passe par
+ * « non travaillé » → « principal » → « secondaire ».
+ */
+function MuscleEditor({ exercise, onChange }: { exercise: Exercise; onChange: (m: MuscleTargets | undefined) => void }) {
+  const resolved = exerciseMuscles(exercise);
+  const stateOf = (m: MuscleId) => (resolved.primary.includes(m) ? 'primary' : resolved.secondary.includes(m) ? 'secondary' : 'none');
+  const cycle = (m: MuscleId) => {
+    const primary = resolved.primary.filter((x) => x !== m);
+    const secondary = resolved.secondary.filter((x) => x !== m);
+    const st = stateOf(m);
+    if (st === 'none') primary.push(m);
+    else if (st === 'primary') secondary.push(m);
+    onChange({ primary: MUSCLE_IDS.filter((x) => primary.includes(x)), secondary: MUSCLE_IDS.filter((x) => secondary.includes(x)) });
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-medium text-muted">Muscles travaillés</p>
+        {resolved.source === 'plan' && (
+          <button type="button" className="text-xs font-medium text-blue-strong underline" onClick={() => onChange(undefined)}>
+            Détection automatique
+          </button>
+        )}
+      </div>
+      <div className="flex items-start gap-3">
+        <MuscleMap primary={resolved.primary} secondary={resolved.secondary} height={96} className="shrink-0" />
+        <div className="flex flex-wrap gap-1.5">
+          {MUSCLE_IDS.map((m) => {
+            const st = stateOf(m);
+            return (
+              <button
+                key={m}
+                type="button"
+                onClick={() => cycle(m)}
+                aria-label={`${MUSCLE_LABELS[m]} : ${st === 'primary' ? 'principal' : st === 'secondary' ? 'secondaire' : 'non travaillé'}`}
+                className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                  st === 'primary' ? 'bg-accent text-on-accent' : st === 'secondary' ? 'bg-accent/25 text-fg' : 'bg-surface-3 text-muted hover:text-fg'
+                }`}
+              >
+                {MUSCLE_LABELS[m]}
+                {st === 'secondary' && ' (2nd)'}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <p className="text-xs text-muted">
+        {resolved.source === 'library'
+          ? 'Détectés automatiquement d’après le nom. Touchez un muscle pour ajuster : principal, puis secondaire, puis retiré.'
+          : resolved.source === 'plan'
+            ? 'Muscles personnalisés. Touchez : principal → secondaire → retiré.'
+            : 'Nom non reconnu : touchez les muscles travaillés (principal → secondaire → retiré).'}
+      </p>
+    </div>
   );
 }

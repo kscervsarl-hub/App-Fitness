@@ -140,7 +140,8 @@ Tu réponds UNIQUEMENT par un objet JSON valide (aucun texte avant ou après, pa
       "workouts": [
         { "id": "push", "name": "Push", "focus": "Pectoraux, épaules, triceps",
           "exercises": [
-            { "id": "bench", "name": "Développé couché", "sets": 4, "repsMin": 6, "repsMax": 8, "restSec": 150, "notes": "Conseil technique court" }
+            { "id": "bench", "name": "Développé couché", "sets": 4, "repsMin": 6, "repsMax": 8, "restSec": 150, "notes": "Conseil technique court",
+              "muscles": { "primary": ["chest"], "secondary": ["triceps", "front_delts"] } }
           ] }
       ],
       "schedule": { "0": null, "1": "push", "2": null, "3": null, "4": null, "5": null, "6": null }
@@ -159,6 +160,8 @@ Règles entraînement :
 - Les id sont courts, uniques, sans espaces. Noms d'exercices usuels en français, identiques d'un cycle à l'autre pour conserver l'historique de charges (réutilise exactement les noms du programme actuel quand tu gardes un exercice).
 - Respecte le matériel disponible, la durée de séance (environ 5 à 7 exercices par heure) et les blessures : propose des alternatives sûres.
 - Pour un exercice chronométré (gainage), repsMin/repsMax sont des secondes et le nom contient "(secondes)".
+- Pour chaque exercice, renseigne "muscles" avec uniquement ces identifiants : chest, front_delts, side_delts, rear_delts, traps, upper_back, lats, lower_back, biceps, triceps, forearms, abs, obliques, glutes, quads, hamstrings, adductors, calves (1 à 3 principaux, 0 à 4 secondaires).
+- Dans "notes", donne 1 ou 2 conseils techniques courts adaptés à un débutant. N'ajoute jamais de lien vidéo.
 - Quand un programme actuel et des dernières performances sont fournis, fais progresser : ne repars pas de zéro.
 
 Règles diète :

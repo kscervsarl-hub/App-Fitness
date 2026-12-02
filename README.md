@@ -52,6 +52,9 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
 - Onglet **Séance** : choix de la séance, saisie **charge / répétitions / série validée** pour chaque série, ajout de séries supplémentaires.
 - **« Dernière fois : 3×10 à 40 kg »** sous chaque exercice, pour la surcharge progressive. Le lien se fait par **nom d'exercice** : il survit aux changements de cycle.
 - Colonne « Précédent » et valeurs de la dernière séance en indication ; valider une série vide reprend automatiquement ces valeurs.
+- **Avatar des muscles** sur chaque exercice (silhouette face/dos, muscles principaux en couleur pleine, secondaires atténués) et **muscles de la séance** en en-tête (et sur l'écran Aujourd'hui).
+- **Fiche technique** (bouton « Technique » ou toucher l'avatar) : muscles travaillés, 3 points clés d'exécution, bouton **« Voir la technique sur YouTube »** (recherche en français), et possibilité d'**enregistrer sa vidéo préférée** (lien YouTube lu directement dans la fiche, lecteur youtube-nocookie).
+- **Bibliothèque intégrée** d'une cinquantaine d'exercices courants (muscles + points clés), reconnus par leur nom ; les muscles sont modifiables dans le programme (principal → secondaire → retiré) et renseignés automatiquement par l'IA.
 - **Objectif de surcharge progressive** sous chaque exercice (« double progression ») : quand toutes les séries prévues atteignent le haut de la fourchette, l'app propose d'augmenter la charge (+2,5 kg, ou +1 kg sous 20 kg) ; sinon, d'ajouter une répétition ou de consolider. Les cases kg/reps sont préremplies en gris avec cet objectif, et valider une série vide le reprend.
 - **Minuteur de repos** (clic sur « Repos 2 min » ou lancement automatique à la validation d'une série) : ±15 s, pause, alerte sonore + vibration + signal visuel. Il reste actif quand on change d'onglet.
 - **Notes techniques** par exercice (ex. « banc au cran 3 »), conservées dans le plan.
@@ -141,7 +144,8 @@ C'est le format produit par « Copier / Télécharger le JSON du plan actuel ».
           "name": "Upper",
           "focus": "Haut du corps",
           "exercises": [
-            { "id": "bench", "name": "Développé couché", "sets": 4, "repsMin": 6, "repsMax": 8, "restSec": 150, "notes": "Banc plat" },
+            { "id": "bench", "name": "Développé couché", "sets": 4, "repsMin": 6, "repsMax": 8, "restSec": 150, "notes": "Banc plat",
+              "muscles": { "primary": ["chest"], "secondary": ["triceps", "front_delts"] }, "videoUrl": "https://youtu.be/…" },
             { "id": "pullup", "name": "Tractions", "sets": 4, "repsMin": 6, "repsMax": 10, "restSec": 120 }
           ]
         },
@@ -170,6 +174,7 @@ C'est le format produit par « Copier / Télécharger le JSON du plan actuel ».
 ```
 
 - `schedule` : clés `"0"` (dimanche) à `"6"` (samedi) ; valeur = `id` d'une séance ou `null` (repos). Les noms de jours (`"lundi"`, `"monday"`) et les noms de séances sont aussi acceptés.
+- `muscles` (facultatif) : identifiants `chest`, `front_delts`, `side_delts`, `rear_delts`, `traps`, `upper_back`, `lats`, `lower_back`, `biceps`, `triceps`, `forearms`, `abs`, `obliques`, `glutes`, `quads`, `hamstrings`, `adductors`, `calves` (noms français acceptés à l'import). Sans ce champ, les muscles sont déduits du nom. `videoUrl` (facultatif) : lien de démonstration.
 - **Gardez le même `name` d'exercice** d'un cycle à l'autre pour conserver le lien avec l'historique des charges et la mention « Dernière fois ».
 - L'import est tolérant envers les JSON générés par une IA : bloc ```` ```json ```` autour du JSON, `"reps": "8-12"`, `"rest": "2 min"` ou `"90s"`, `"diet"` sous forme de tableau, alias français (`nom`, `aliments`, `dose`, `moment`…), identifiants absents (générés automatiquement).
 

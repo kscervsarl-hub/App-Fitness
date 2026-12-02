@@ -1,10 +1,13 @@
-import { History, NotebookPen, Plus, Target, Timer, X } from 'lucide-react';
+import { CirclePlay, History, NotebookPen, Plus, Target, Timer, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { NumberCell } from '../../components/NumberCell';
 import { Badge, Card, CheckCircle, cx, Textarea } from '../../components/ui';
 import { summarizeSets, type LastPerformance } from '../../lib/history';
 import type { Exercise, SetLog } from '../../lib/types';
 import { suggestProgression } from '../../lib/progression';
+import { MuscleMap } from '../../components/MuscleMap';
+import { exerciseMuscles } from '../../lib/exerciseLibrary';
+import { ExerciseInfo } from './ExerciseInfo';
 import { formatNumber, formatRest, relativeDay } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
 import { useTimer } from '../../store/useTimer';
@@ -29,6 +32,8 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
   const autoRest = useAppStore((s) => s.settings.autoRestTimer);
   const startTimer = useTimer((s) => s.start);
   const [editingNotes, setEditingNotes] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const muscles = useMemo(() => exerciseMuscles(exercise), [exercise]);
 
   const planned = exercise.sets;
   const rowCount = Math.max(planned, entries?.length ?? 0);
@@ -88,6 +93,13 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
             >
               <Timer size={13} /> Repos {formatRest(exercise.restSec)}
             </button>
+            <button
+              type="button"
+              onClick={() => setInfoOpen(true)}
+              className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-fg transition hover:bg-surface-3 active:scale-95"
+            >
+              <CirclePlay size={13} /> Technique
+            </button>
             {doneCount > 0 && (
               <Badge tone="accent">
                 {doneCount}/{rowCount}
@@ -95,7 +107,16 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
             )}
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setInfoOpen(true)}
+          className="-mr-1 -mt-1 shrink-0 rounded-xl p-1 transition hover:bg-surface-2"
+          aria-label={`Muscles et technique : ${exercise.name}`}
+        >
+          <MuscleMap primary={muscles.primary} secondary={muscles.secondary} height={58} />
+        </button>
       </div>
+      {infoOpen && <ExerciseInfo exercise={exercise} workoutId={workoutId} onClose={() => setInfoOpen(false)} />}
 
       {/* Historique intelligent */}
       <div className="mt-3 flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">

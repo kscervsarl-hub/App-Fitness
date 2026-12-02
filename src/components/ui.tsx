@@ -85,6 +85,19 @@ const variants: Record<Variant, string> = {
   danger: 'bg-danger/12 text-danger hover:bg-danger/20 font-medium',
 };
 
+const buttonSizes = { sm: 'h-9 px-3 text-sm gap-1.5', md: 'h-11 px-4 gap-2', lg: 'h-13 px-5 text-lg gap-2' };
+
+/** Classes d'un bouton, pour styler un lien <a> comme un bouton. */
+export function buttonClasses(variant: Variant = 'secondary', size: 'sm' | 'md' | 'lg' = 'md', block = false, className?: string) {
+  return cx(
+    'inline-flex select-none items-center justify-center rounded-xl transition disabled:pointer-events-none disabled:opacity-40',
+    variants[variant],
+    buttonSizes[size],
+    block && 'w-full',
+    className,
+  );
+}
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: 'sm' | 'md' | 'lg';
@@ -96,18 +109,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   { variant = 'secondary', size = 'md', icon, block, className, children, type = 'button', ...rest },
   ref,
 ) {
-  const sizes = { sm: 'h-9 px-3 text-sm gap-1.5', md: 'h-11 px-4 gap-2', lg: 'h-13 px-5 text-lg gap-2' };
   return (
     <button
       ref={ref}
       type={type}
-      className={cx(
-        'inline-flex select-none items-center justify-center rounded-xl transition disabled:pointer-events-none disabled:opacity-40',
-        variants[variant],
-        sizes[size],
-        block && 'w-full',
-        className,
-      )}
+      className={buttonClasses(variant, size, block, className)}
       {...rest}
     >
       {icon}
@@ -355,6 +361,7 @@ export function Modal({
   children,
   footer,
   size = 'md',
+  autoFocus = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -362,6 +369,8 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   size?: 'md' | 'lg';
+  /** Place le curseur dans le premier champ (sur ordinateur). Désactivé pour les fiches de lecture. */
+  autoFocus?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -371,12 +380,12 @@ export function Modal({
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const first = panelRef.current?.querySelector<HTMLElement>('input, textarea, select');
-    if (first && window.matchMedia('(pointer: fine)').matches) first.focus();
+    if (autoFocus && first && window.matchMedia('(pointer: fine)').matches) first.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
-  }, [open, onClose]);
+  }, [open, onClose, autoFocus]);
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={title}>

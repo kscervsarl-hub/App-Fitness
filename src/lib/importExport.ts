@@ -12,6 +12,8 @@ import {
   type Logs,
   type MacroTargets,
   type Meal,
+  type MuscleId,
+  type MuscleTargets,
   type PhotoExport,
   type PhotoPose,
   type PlanExport,
@@ -26,6 +28,7 @@ import {
 } from './types';
 import { uid } from './utils';
 import { BODY_METRIC_KEYS } from './body';
+import { parseMuscleId } from './muscles';
 
 // ──────────────────────────────────────────────────────────────── Export ──
 
@@ -63,7 +66,8 @@ Merci de me proposer une version mise à jour en respectant STRICTEMENT ce forma
 - Conserve "type": "${PLAN_EXPORT_TYPE}" et "version": ${DATA_VERSION}.
 - plans.training : name (nom du cycle), workouts (séances), schedule (planning hebdomadaire).
   - Chaque séance : id (texte unique), name, focus (optionnel), exercises.
-  - Chaque exercice : id (texte unique), name, sets (nombre de séries), repsMin, repsMax, restSec (repos en secondes), notes (optionnel).
+  - Chaque exercice : id (texte unique), name, sets (nombre de séries), repsMin, repsMax, restSec (repos en secondes), notes (optionnel), muscles (optionnel) : { primary: [...], secondary: [...] } avec les identifiants chest, front_delts, side_delts, rear_delts, traps, upper_back, lats, lower_back, biceps, triceps, forearms, abs, obliques, glutes, quads, hamstrings, adductors, calves.
+  - N'invente pas de lien vidéo (videoUrl) : laisse ce champ tel quel ou absent.
   - schedule : clés "0" (dimanche) à "6" (samedi) ; valeur = id d'une séance, ou null pour un jour de repos.
   - Garde le même "name" pour un exercice que je continue, afin que l'historique des charges reste relié.
 - plans.diet.targets (optionnel) : objectifs du jour { calories, protein, carbs, fat } (kcal et grammes).
@@ -289,7 +293,48 @@ function normalizeExercise(ctx: Ctx, raw: unknown, path: string, seen: Set<strin
     repsMax,
     restSec: parseRest(ctx, raw, path),
     notes: optString(ctx, raw, path, 'notes', 'note', 'technique'),
+    ...optMuscles(ctx, raw, path),
+    ...optVideo(ctx, raw, path),
   };
+}
+
+/** Muscles : { primary: [...], secondary: [...] } (noms français ou anglais acceptés). */
+function optMuscles(ctx: Ctx, raw: Obj, path: string): { muscles?: MuscleTargets } {
+  const m = pick(raw, 'muscles', 'muscleGroups');
+  if (m === undefined || m === null) return {};
+  const toIds = (v: unknown, label: string): MuscleId[] => {
+    const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [];
+    const out: MuscleId[] = [];
+    for (const item of list) {
+      if (typeof item !== 'string') continue;
+      const id = parseMuscleId(item);
+      if (id) {
+        if (!out.includes(id)) out.push(id);
+      } else ctx.warn(path, `muscle « ${item} » non reconnu (${label}), ignoré.`);
+    }
+    return out;
+  };
+  let primary: MuscleId[] = [];
+  let secondary: MuscleId[] = [];
+  if (Array.isArray(m) || typeof m === 'string') primary = toIds(m, 'principal');
+  else if (isObj(m)) {
+    primary = toIds(pick(m, 'primary', 'principaux', 'main'), 'principal');
+    secondary = toIds(pick(m, 'secondary', 'secondaires'), 'secondaire').filter((x) => !primary.includes(x));
+  }
+  return primary.length || secondary.length ? { muscles: { primary, secondary } } : {};
+}
+
+function optVideo(ctx: Ctx, raw: Obj, path: string): { videoUrl?: string } {
+  const v = pick(raw, 'videoUrl', 'video', 'videoURL');
+  if (typeof v !== 'string' || !v.trim()) return {};
+  try {
+    const u = new URL(v.trim());
+    if (u.protocol === 'https:' || u.protocol === 'http:') return { videoUrl: u.toString() };
+  } catch {
+    /* lien invalide */
+  }
+  ctx.warn(path, 'lien vidéo invalide, ignoré.');
+  return {};
 }
 
 function normalizeWorkout(

@@ -12,6 +12,9 @@ import { useTimer } from '../../store/useTimer';
 import { toast } from '../../store/useToast';
 import { useUI } from '../../store/useUI';
 import { ExerciseLogger } from './ExerciseLogger';
+import { MuscleMap } from '../../components/MuscleMap';
+import { exerciseMuscles } from '../../lib/exerciseLibrary';
+import { MUSCLE_LABELS, mergeTargets } from '../../lib/muscles';
 import { ProgramEditor } from './ProgramEditor';
 
 export function TrainingPage() {
@@ -89,6 +92,8 @@ function SessionView({ onEditProgram }: { onEditProgram: () => void }) {
     startSession(workout.id);
     return true;
   }, [workout, startSession]);
+
+  const workoutMuscles = useMemo(() => mergeTargets((workout?.exercises ?? []).map((e) => exerciseMuscles(e))), [workout]);
 
   const lastByExercise = useMemo(() => {
     const map = new Map<string, ReturnType<typeof findLastPerformance>>();
@@ -212,6 +217,15 @@ function SessionView({ onEditProgram }: { onEditProgram: () => void }) {
             <Badge className="shrink-0">Non démarrée</Badge>
           )}
         </div>
+        {workoutMuscles.primary.length > 0 && (
+          <div className="mt-3 flex items-center gap-3 rounded-xl bg-surface-2/60 p-2">
+            <MuscleMap primary={workoutMuscles.primary} secondary={workoutMuscles.secondary} height={84} />
+            <p className="text-xs leading-relaxed text-muted">
+              <span className="block font-semibold uppercase tracking-wide">Muscles de la séance</span>
+              {workoutMuscles.primary.map((m) => MUSCLE_LABELS[m]).join(', ')}
+            </p>
+          </div>
+        )}
         {isActive ? (
           <div className="mt-3">
             <div className="mb-1.5 flex justify-between text-xs text-muted">

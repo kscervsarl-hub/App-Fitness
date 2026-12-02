@@ -9,6 +9,9 @@ import { useAppStore } from '../../store/useAppStore';
 import { useUI } from '../../store/useUI';
 import { dayTotals, resolveTargets } from '../../lib/nutrition';
 import { MACRO_COLORS, MacroBar } from '../nutrition/MacroBar';
+import { MuscleMap } from '../../components/MuscleMap';
+import { exerciseMuscles } from '../../lib/exerciseLibrary';
+import { mergeTargets } from '../../lib/muscles';
 
 export function TodayPage() {
   const today = useToday();
@@ -43,6 +46,7 @@ function PlannedWorkoutCard({ today }: { today: string }) {
   const plannedId = training.schedule[weekdayOf(today)];
   const planned = training.workouts.find((w) => w.id === plannedId);
   const activeWorkout = active && training.workouts.find((w) => w.id === active.workoutId);
+  const plannedMuscles = useMemo(() => mergeTargets((planned?.exercises ?? []).map((e) => exerciseMuscles(e))), [planned]);
 
   const go = (id: string) => {
     selectWorkout(id);
@@ -66,6 +70,9 @@ function PlannedWorkoutCard({ today }: { today: string }) {
           </p>
           <p className="mt-1 truncate text-xs text-muted">Cycle : {training.name}</p>
         </div>
+        {planned && plannedMuscles.primary.length > 0 && (
+          <MuscleMap primary={plannedMuscles.primary} secondary={plannedMuscles.secondary} height={72} className="shrink-0" />
+        )}
       </div>
 
       {doneToday.length > 0 && (
