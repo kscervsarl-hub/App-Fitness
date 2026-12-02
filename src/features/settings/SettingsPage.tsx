@@ -53,6 +53,7 @@ export function SettingsPage() {
         <AppearanceCard />
         <TimerCard />
         <DataCard />
+        <AboutCard />
         <InstallCard />
       </main>
     </>
@@ -503,6 +504,52 @@ function DataCard() {
           Effacer toutes les données
         </Button>
       </div>
+    </Card>
+  );
+}
+
+function AboutCard() {
+  const [checking, setChecking] = useState(false);
+  const standalone = typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches;
+
+  const checkUpdate = async () => {
+    setChecking(true);
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (!reg) {
+        toast('Mises à jour automatiques indisponibles ici (mode développement ou navigateur sans service worker).', 'info');
+        return;
+      }
+      await reg.update();
+      // Si une version plus récente existe, elle s'installe et l'app se recharge d'elle-même.
+      setTimeout(() => {
+        if (!reg.installing && !reg.waiting) toast('Vous avez la dernière version.', 'success');
+        setChecking(false);
+      }, 2500);
+      return;
+    } catch {
+      toast('Vérification impossible (pas de connexion ?).', 'error');
+    }
+    setChecking(false);
+  };
+
+  return (
+    <Card>
+      <SectionTitle>À propos</SectionTitle>
+      <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+        <dt className="text-muted">Version</dt>
+        <dd className="tabular break-all">{__APP_VERSION__}</dd>
+        <dt className="text-muted">Adresse</dt>
+        <dd className="break-all">{window.location.host}</dd>
+        <dt className="text-muted">Mode</dt>
+        <dd>{standalone ? 'Application installée' : 'Navigateur'}</dd>
+      </dl>
+      <Button block icon={<RotateCcw size={16} />} onClick={checkUpdate} disabled={checking}>
+        {checking ? 'Vérification…' : 'Rechercher une mise à jour'}
+      </Button>
+      <p className="mt-2 text-xs text-muted">
+        Les mises à jour s’installent automatiquement à l’ouverture de l’app. Les données (plans, historique, photos, clé API) sont propres à chaque adresse : une autre adresse = une app vide.
+      </p>
     </Card>
   );
 }
