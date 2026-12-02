@@ -353,3 +353,100 @@ export function isHttpUrl(url: string): boolean {
     return false;
   }
 }
+
+// ──────────────────────────────────────────────── Noms, matériel, alternatives ──
+
+export type Equipment = 'barre' | 'haltères' | 'machine' | 'poulie' | 'poids du corps' | 'kettlebell' | 'cardio' | 'accessoire';
+
+const META: Record<string, { name: string; equip: Equipment }> = {
+  squat: { name: 'Squat barre', equip: 'barre' },
+  'front-squat': { name: 'Front squat', equip: 'barre' },
+  'goblet-squat': { name: 'Goblet squat', equip: 'haltères' },
+  'leg-press': { name: 'Presse à cuisses', equip: 'machine' },
+  lunge: { name: 'Fentes haltères', equip: 'haltères' },
+  'leg-extension': { name: 'Leg extension', equip: 'machine' },
+  'leg-curl': { name: 'Leg curl', equip: 'machine' },
+  deadlift: { name: 'Soulevé de terre', equip: 'barre' },
+  rdl: { name: 'Soulevé de terre roumain', equip: 'barre' },
+  'hip-thrust': { name: 'Hip thrust', equip: 'barre' },
+  'calf-raise': { name: 'Extension des mollets', equip: 'machine' },
+  abductor: { name: 'Machine à abducteurs', equip: 'machine' },
+  adductor: { name: 'Machine à adducteurs', equip: 'machine' },
+  'good-morning': { name: 'Good morning', equip: 'barre' },
+  'back-extension': { name: 'Extension lombaire', equip: 'poids du corps' },
+  bench: { name: 'Développé couché', equip: 'barre' },
+  'incline-bench': { name: 'Développé incliné haltères', equip: 'haltères' },
+  'close-grip-bench': { name: 'Développé couché prise serrée', equip: 'barre' },
+  'chest-press': { name: 'Chest press', equip: 'machine' },
+  fly: { name: 'Écarté poulie', equip: 'poulie' },
+  dips: { name: 'Dips', equip: 'poids du corps' },
+  'push-up': { name: 'Pompes', equip: 'poids du corps' },
+  'overhead-press': { name: 'Développé militaire haltères', equip: 'haltères' },
+  'lateral-raise': { name: 'Élévations latérales', equip: 'haltères' },
+  'front-raise': { name: 'Élévations frontales', equip: 'haltères' },
+  'rear-delt': { name: 'Face pull', equip: 'poulie' },
+  'upright-row': { name: 'Rowing menton', equip: 'barre' },
+  shrug: { name: 'Shrugs haltères', equip: 'haltères' },
+  'pull-up': { name: 'Tractions', equip: 'poids du corps' },
+  'lat-pulldown': { name: 'Tirage vertical', equip: 'poulie' },
+  row: { name: 'Rowing haltère', equip: 'haltères' },
+  pullover: { name: 'Pullover haltère', equip: 'haltères' },
+  curl: { name: 'Curl biceps haltères', equip: 'haltères' },
+  'hammer-curl': { name: 'Curl marteau', equip: 'haltères' },
+  triceps: { name: 'Extension triceps poulie', equip: 'poulie' },
+  'wrist-curl': { name: 'Curl poignets', equip: 'haltères' },
+  'farmer-walk': { name: 'Marche du fermier', equip: 'haltères' },
+  plank: { name: 'Gainage planche (secondes)', equip: 'poids du corps' },
+  'side-plank': { name: 'Gainage latéral (secondes)', equip: 'poids du corps' },
+  crunch: { name: 'Crunch', equip: 'poids du corps' },
+  'leg-raise': { name: 'Relevé de jambes', equip: 'poids du corps' },
+  obliques: { name: 'Russian twist', equip: 'poids du corps' },
+  'ab-wheel': { name: 'Roue abdominale', equip: 'accessoire' },
+  'mountain-climber': { name: 'Mountain climbers', equip: 'poids du corps' },
+  'kettlebell-swing': { name: 'Kettlebell swing', equip: 'kettlebell' },
+  burpee: { name: 'Burpees', equip: 'poids du corps' },
+  running: { name: 'Course à pied', equip: 'cardio' },
+  bike: { name: 'Vélo', equip: 'cardio' },
+  rower: { name: 'Rameur', equip: 'cardio' },
+  'jump-rope': { name: 'Corde à sauter', equip: 'cardio' },
+};
+
+export function entryName(e: LibraryEntry): string {
+  return META[e.key]?.name ?? e.match[0];
+}
+
+export function entryEquipment(e: LibraryEntry): Equipment {
+  return META[e.key]?.equip ?? 'accessoire';
+}
+
+export interface Alternative {
+  entry: LibraryEntry;
+  name: string;
+  equip: Equipment;
+  score: number;
+}
+
+/**
+ * Exercices de la bibliothèque qui travaillent les mêmes muscles principaux,
+ * du plus proche au moins proche (au moins un muscle principal en commun).
+ */
+export function findAlternatives(ex: Pick<Exercise, 'name' | 'muscles'>, limit = 8): Alternative[] {
+  const target = exerciseMuscles(ex);
+  if (!target.primary.length) return [];
+  const self = findLibraryEntry(ex.name);
+  const selfIsCardio = self ? entryEquipment(self) === 'cardio' : false;
+  const inter = (a: MuscleId[], b: MuscleId[]) => a.filter((m) => b.includes(m)).length;
+  const out: Alternative[] = [];
+  for (const e of EXERCISE_LIBRARY) {
+    if (e.key === self?.key) continue;
+    const equip = entryEquipment(e);
+    if ((equip === 'cardio') !== selfIsCardio) continue;
+    const pp = inter(e.primary, target.primary);
+    if (!pp) continue;
+    // Pénalise les mouvements qui ajoutent beaucoup de muscles principaux étrangers à l'exercice.
+    const extra = e.primary.length - pp;
+    const score = pp * 3 + inter(e.primary, target.secondary) + inter(e.secondary, target.primary) + inter(e.secondary, target.secondary) * 0.5 - extra;
+    out.push({ entry: e, name: entryName(e), equip, score });
+  }
+  return out.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, limit);
+}

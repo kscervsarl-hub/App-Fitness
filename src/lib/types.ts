@@ -250,6 +250,12 @@ export interface Settings {
   timerVibrate: boolean;
   /** Lance automatiquement le minuteur de repos quand une série est validée. */
   autoRestTimer: boolean;
+  /** Poids de la barre utilisée pour les échauffements et le calcul des disques (kg). */
+  barWeightKg: number;
+  /** Date de la dernière sauvegarde complète exportée (ISO). */
+  lastBackupAt?: string;
+  /** Rappel de sauvegarde reporté jusqu'à cette date (ISO). */
+  backupSnoozeUntil?: string;
 }
 
 export interface ActiveSession {
@@ -260,6 +266,8 @@ export interface ActiveSession {
   entries: Record<ID, SetLog[]>;
   /** Note libre sur la séance (ressenti, conditions…). */
   note?: string;
+  /** Exercices remplacés pour cette séance seulement (clé = identifiant de l'exercice du plan). */
+  substitutions?: Record<ID, { name: string }>;
 }
 
 export interface Session {

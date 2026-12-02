@@ -55,6 +55,8 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
 - **Avatar des muscles** sur chaque exercice (silhouette face/dos, muscles principaux en couleur pleine, secondaires atténués) et **muscles de la séance** en en-tête (et sur l'écran Aujourd'hui).
 - **Fiche technique** (bouton « Technique » ou toucher l'avatar) : muscles travaillés, 3 points clés d'exécution, bouton **« Voir la technique sur YouTube »** (recherche en français), et possibilité d'**enregistrer sa vidéo préférée** (lien YouTube lu directement dans la fiche, lecteur youtube-nocookie).
 - **Bibliothèque intégrée** d'une cinquantaine d'exercices courants (muscles + points clés), reconnus par leur nom ; les muscles sont modifiables dans le programme (principal → secondaire → retiré) et renseignés automatiquement par l'IA.
+- **Remplacer un exercice** (machine occupée, mouvement gênant) : alternatives de la bibliothèque qui travaillent les mêmes muscles, avec le matériel indiqué, **pour cette séance seulement** (le programme ne change pas et les historiques des deux exercices restent séparés) ou **dans le programme**. Un autre nom libre est aussi possible.
+- **Échauffement et disques** : séries d'échauffement calculées depuis la charge de travail (barre à vide, ≈ 40/60/80 %), et **disques à mettre de chaque côté** (25, 20, 15, 10, 5, 2,5, 1,25 kg) ; barre de 20, 15 ou 10 kg, ou aucune (haltères, machine).
 - **Objectif de surcharge progressive** sous chaque exercice (« double progression ») : quand toutes les séries prévues atteignent le haut de la fourchette, l'app propose d'augmenter la charge (+2,5 kg, ou +1 kg sous 20 kg) ; sinon, d'ajouter une répétition ou de consolider. Les cases kg/reps sont préremplies en gris avec cet objectif, et valider une série vide le reprend.
 - **Minuteur de repos** (clic sur « Repos 2 min » ou lancement automatique à la validation d'une série) : ±15 s, pause, alerte sonore + vibration + signal visuel. Il reste actif quand on change d'onglet.
 - **Notes techniques** par exercice (ex. « banc au cran 3 »), conservées dans le plan.
@@ -78,12 +80,16 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
 ### Progression & Notes
 - **Mesures corporelles** : poids, % de masse grasse et 9 mensurations (taille, hanches, poitrine, épaules, cou, bras, avant-bras, cuisse, mollet), à une date donnée.
 - **Graphiques interactifs** (Recharts) : évolution de chaque mesure ; mode **Comparer** jusqu'à 4 mesures en % d'évolution (unités différentes sur une même échelle) ; progression des charges par exercice (charge max + 1RM estimé), avec filtres de période.
+- **Équilibre musculaire** (onglet Charges) : séries par muscle sur 7 jours ou en moyenne sur 4 semaines (muscle principal = 1 série, secondaire = ½), sur l'avatar en dégradé et en barres avec un repère indicatif de 10 à 20 séries par semaine ; muscles négligés signalés.
+- **Records personnels** : charge maximale, 1RM estimé et meilleures répétitions par exercice, tous cycles confondus, avec badge « Nouveau ».
+- **Calendrier** (onglet Journal) : séances du mois, jours où le journal est rempli, semaines consécutives avec au moins une séance.
 - **Photos de progression** (face, profil, dos) : galerie, **comparaison avant/après** avec écart en jours et en kg. Stockées sur l'appareil (IndexedDB), incluses dans la sauvegarde complète.
 - **Bilan de la semaine (IA)** : analyse des 7 derniers jours (séances et charges comparées à la fois précédente, calories, adhérence, eau, poids, mesures, ressentis, suivi du bilan précédent) → points forts, points à améliorer, recommandations. Bouton **« Ajuster mon programme »** qui transmet les recommandations au générateur. Bilans conservés dans l'historique.
 - **Journal** chronologique des séances terminées (détail dépliable), notes du jour, écarts alimentaires et mesures.
 
 ### Réglages · Gestion des plans & sauvegardes (icône ⚙ en haut)
 - **Exporter le plan actuel** (entraînement, diète, suppléments, objectif d'eau — sans historique) : copier, télécharger, ou **copier avec les instructions pour une IA**.
+- **Rappel de sauvegarde** sur l'écran Aujourd'hui quand aucune sauvegarde n'a été faite depuis 14 jours (ou jamais), et bouton **« Envoyer »** qui ouvre le menu de partage du téléphone (Google Drive, WhatsApp, e-mail…) avec le fichier ; téléchargement en repli. La date de la dernière sauvegarde est affichée.
 - **Exporter la sauvegarde complète** (plans + historique + mesures + bilans ; photos de progression en option dans le fichier téléchargé).
 - **Importer** (coller un JSON ou choisir un fichier `.json`), avec détection automatique du type de fichier :
   - **Option 1 — Mettre à jour uniquement les plans** (recommandé pour un nouveau cycle) : remplace les sections présentes (séances, repas, suppléments, hydratation — au choix via des cases à cocher) **sans toucher à l'historique**.

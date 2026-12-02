@@ -745,6 +745,8 @@ function normalizeSettings(raw: unknown): Settings | undefined {
     timerSound: raw.timerSound !== false,
     timerVibrate: raw.timerVibrate !== false,
     autoRestTimer: raw.autoRestTimer !== false,
+    barWeightKg: toNum(raw.barWeightKg) !== undefined && toNum(raw.barWeightKg)! >= 0 && toNum(raw.barWeightKg)! <= 50 ? toNum(raw.barWeightKg)! : 20,
+    ...(typeof raw.lastBackupAt === 'string' ? { lastBackupAt: raw.lastBackupAt } : {}),
   };
 }
 

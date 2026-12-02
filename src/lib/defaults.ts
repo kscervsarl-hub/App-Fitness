@@ -117,6 +117,7 @@ export function createDefaultSettings(): Settings {
     timerSound: true,
     timerVibrate: true,
     autoRestTimer: true,
+    barWeightKg: 20,
   };
 }
 

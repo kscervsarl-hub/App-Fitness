@@ -17,6 +17,8 @@ import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { MUSCLE_LABELS, mergeTargets } from '../../lib/muscles';
 import { ProgramEditor } from './ProgramEditor';
 
+const EMPTY_SUBS: Record<string, { name: string }> = {};
+
 export function TrainingPage() {
   const [mode, setMode] = useState<'session' | 'program'>('session');
   const planName = useAppStore((s) => s.plans.training.name);
@@ -93,13 +95,19 @@ function SessionView({ onEditProgram }: { onEditProgram: () => void }) {
     return true;
   }, [workout, startSession]);
 
-  const workoutMuscles = useMemo(() => mergeTargets((workout?.exercises ?? []).map((e) => exerciseMuscles(e))), [workout]);
+  // Exercices remplacés pour cette séance : nom de remplacement, sans les réglages de l'exercice d'origine.
+  const subs = (active && active.workoutId === workout?.id ? active.substitutions : undefined) ?? EMPTY_SUBS;
+  const effective = useMemo(
+    () => (workout?.exercises ?? []).map((e) => (subs[e.id] ? { ...e, name: subs[e.id].name, muscles: undefined, notes: undefined, videoUrl: undefined } : e)),
+    [workout, subs],
+  );
+  const workoutMuscles = useMemo(() => mergeTargets(effective.map((e) => exerciseMuscles(e))), [effective]);
 
   const lastByExercise = useMemo(() => {
     const map = new Map<string, ReturnType<typeof findLastPerformance>>();
-    for (const e of workout?.exercises ?? []) map.set(e.id, findLastPerformance(history, e.id, e.name));
+    for (const e of effective) map.set(e.id, findLastPerformance(history, subs[e.id] ? `${e.id}~sub` : e.id, e.name));
     return map;
-  }, [workout, history]);
+  }, [effective, subs, history]);
 
   if (!training.workouts.length || !workout) {
     return (
@@ -251,11 +259,13 @@ function SessionView({ onEditProgram }: { onEditProgram: () => void }) {
         </EmptyState>
       )}
 
-      {workout.exercises.map((ex, i) => (
+      {effective.map((ex, i) => (
         <ExerciseLogger
           key={ex.id}
           workoutId={workout.id}
           exercise={ex}
+          original={workout.exercises[i]}
+          substituted={!!subs[ex.id]}
           index={i}
           entries={isActive ? active!.entries[ex.id] : undefined}
           last={lastByExercise.get(ex.id) ?? null}

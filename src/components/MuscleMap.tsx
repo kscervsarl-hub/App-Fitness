@@ -72,11 +72,25 @@ function renderShape(s: Shape, fill: string, key: string, mirrored: boolean) {
   return <ellipse key={key} cx={s.cx} cy={s.cy} rx={s.rx} ry={s.ry} fill={fill} transform={[transform, rot].filter(Boolean).join(' ') || undefined} />;
 }
 
-function Figure({ shapes, primary, secondary, x }: { shapes: Shape[]; primary: Set<MuscleId>; secondary: Set<MuscleId>; x: number }) {
+/** Intensité 0 → 1 en dégradé d'une seule teinte (du gris de la silhouette vers la couleur d'accent). */
+export function heatColor(v: number): string {
+  if (!(v > 0)) return COLORS.idle;
+  return `color-mix(in srgb, var(--accent) ${Math.round(18 + 82 * Math.min(1, v))}%, var(--surface-3))`;
+}
+
+function Figure({ shapes, primary, secondary, heat, x }: { shapes: Shape[]; primary: Set<MuscleId>; secondary: Set<MuscleId>; heat?: Partial<Record<MuscleId, number>>; x: number }) {
   return (
     <g transform={`translate(${x} 0)`} stroke="var(--surface)" strokeWidth={0.8} strokeLinejoin="round">
       {shapes.map((s, i) => {
-        const fill = !s.muscle ? COLORS.neutral : primary.has(s.muscle) ? COLORS.primary : secondary.has(s.muscle) ? COLORS.secondary : COLORS.idle;
+        const fill = !s.muscle
+          ? COLORS.neutral
+          : heat
+            ? heatColor(heat[s.muscle] ?? 0)
+            : primary.has(s.muscle)
+              ? COLORS.primary
+              : secondary.has(s.muscle)
+                ? COLORS.secondary
+                : COLORS.idle;
         return (
           <g key={i}>
             {renderShape(s, fill, `a${i}`, false)}
@@ -94,9 +108,14 @@ export const MuscleMap = memo(function MuscleMap({
   height = 120,
   labels = false,
   className,
+  heat,
+  ariaLabel,
 }: {
   primary: MuscleId[];
   secondary: MuscleId[];
+  /** Mode « carte de chaleur » : intensité de 0 à 1 par muscle (remplace principal/secondaire). */
+  heat?: Partial<Record<MuscleId, number>>;
+  ariaLabel?: string;
   /** Hauteur en pixels ; la largeur suit les proportions. */
   height?: number;
   /** Affiche « Face » et « Dos » sous les silhouettes. */
@@ -112,11 +131,11 @@ export const MuscleMap = memo(function MuscleMap({
       height={height}
       width={(height * 206) / vbH}
       role="img"
-      aria-label={`Muscles travaillés — ${describeTargets({ primary, secondary })}`}
+      aria-label={ariaLabel ?? `Muscles travaillés — ${describeTargets({ primary, secondary })}`}
       className={className}
     >
-      <Figure shapes={FRONT} primary={p} secondary={s} x={0} />
-      <Figure shapes={BACK} primary={p} secondary={s} x={106} />
+      <Figure shapes={FRONT} primary={p} secondary={s} heat={heat} x={0} />
+      <Figure shapes={BACK} primary={p} secondary={s} heat={heat} x={106} />
       {labels && (
         <g fill="var(--muted)" fontSize={9} textAnchor="middle" fontFamily="inherit">
           <text x={50} y={225}>

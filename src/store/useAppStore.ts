@@ -69,6 +69,8 @@ interface Actions {
   addSet(exId: ID, plannedSets: number): void;
   removeSet(exId: ID, index: number, plannedSets: number): void;
   setSessionNote(note: string): void;
+  /** Remplace un exercice pour la séance en cours seulement (null = annuler). */
+  substituteInSession(exId: ID, name: string | null): void;
   cancelSession(): void;
   finishSession(): WorkoutLog | null;
   // Historique
@@ -371,6 +373,14 @@ export const useAppStore = create<Store>()(
         if (s.session.active) s.session.active.note = note;
       }),
 
+    substituteInSession: (exId, name) =>
+      set((s) => {
+        const a = s.session.active;
+        if (!a) return;
+        if (name?.trim()) (a.substitutions ??= {})[exId] = { name: name.trim() };
+        else if (a.substitutions) delete a.substitutions[exId];
+      }),
+
     cancelSession: () => set((s) => void (s.session.active = null)),
 
     finishSession: () => {
@@ -379,11 +389,16 @@ export const useAppStore = create<Store>()(
       if (!a) return null;
       const workout = plans.training.workouts.find((w) => w.id === a.workoutId);
       const exercises = (workout?.exercises ?? [])
-        .map((e) => ({
-          exerciseId: e.id,
-          name: e.name,
-          sets: (a.entries[e.id] ?? []).map((x) => ({ ...x })),
-        }))
+        .map((e) => {
+          const sub = a.substitutions?.[e.id];
+          return {
+            // Identifiant distinct pour un exercice remplacé : son historique ne se mélange
+            // pas avec celui de l'exercice d'origine (la correspondance se fait alors par nom).
+            exerciseId: sub ? `${e.id}~sub` : e.id,
+            name: sub?.name ?? e.name,
+            sets: (a.entries[e.id] ?? []).map((x) => ({ ...x })),
+          };
+        })
         .filter((e) => effectiveSets(e.sets).length > 0);
       const completedAt = new Date().toISOString();
       const log: WorkoutLog = {

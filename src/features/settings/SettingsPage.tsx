@@ -7,10 +7,12 @@ import {
   Download,
   FileJson,
   FileUp,
+  History,
   Info,
   Monitor,
   Moon,
   RotateCcw,
+  Share2,
   ShieldCheck,
   Smartphone,
   Sun,
@@ -36,7 +38,9 @@ import {
 import type { Logs, Plans, ThemeMode } from '../../lib/types';
 import { copyToClipboard, downloadFile, formatLongDate, formatNumber, toISODate } from '../../lib/utils';
 import { storageUsageKB } from '../../store/persistence';
-import { clearPhotos, exportPhotos, photoStats, replacePhotos } from '../../lib/photoStore';
+import { BACKUP_REMINDER_DAYS, buildBackupFile, shareBackupFile } from '../../lib/backup';
+import { daysSince } from '../../lib/training';
+import { clearPhotos, photoStats, replacePhotos } from '../../lib/photoStore';
 import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
 import { AICard } from './AICard';
@@ -69,6 +73,9 @@ function ExportCard() {
   const stamp = toISODate();
   const [photos, setPhotos] = useState({ count: 0, bytes: 0 });
   const [withPhotos, setWithPhotos] = useState(true);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const markBackup = () => updateSettings({ lastBackupAt: new Date().toISOString(), backupSnoozeUntil: undefined });
+  const backupAge = daysSince(settings.lastBackupAt, stamp);
   useEffect(() => {
     void photoStats().then(setPhotos);
   }, []);
@@ -115,26 +122,54 @@ function ExportCard() {
               <input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--accent)]" />
               <span>
                 Inclure les {photos.count} photo{photos.count > 1 ? 's' : ''} de progression
-                <span className="block text-muted">Fichier plus lourd (≈ {formatNumber(Math.max(0.1, (photos.bytes * 1.37) / 1_048_576), 1)} Mo). Seulement pour le téléchargement.</span>
+                <span className="block text-muted">Fichier plus lourd (≈ {formatNumber(Math.max(0.1, (photos.bytes * 1.37) / 1_048_576), 1)} Mo). Pour l’envoi et le téléchargement.</span>
               </span>
             </label>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <p className={`mb-3 flex items-center gap-1.5 text-sm ${backupAge === null || backupAge >= BACKUP_REMINDER_DAYS ? 'text-warning' : 'text-muted'}`}>
+            <History size={15} />
+            Dernière sauvegarde :{' '}
+            {settings.lastBackupAt ? `${formatLongDate(toISODate(new Date(settings.lastBackupAt)))}${backupAge ? ` (il y a ${backupAge} j)` : ''}` : 'jamais'}
+          </p>
+          <Button
+            variant="blue"
+            block
+            icon={<Share2 size={17} />}
+            onClick={async () => {
+              const f = await buildBackupFile(plans, logs, settings, withPhotos);
+              const outcome = await shareBackupFile(f.filename, f.json);
+              if (outcome === 'cancelled') return;
+              markBackup();
+              toast(outcome === 'shared' ? 'Sauvegarde envoyée.' : `Sauvegarde téléchargée${f.photos ? ` (avec ${f.photos} photo${f.photos > 1 ? 's' : ''})` : ''}.`);
+            }}
+          >
+            Envoyer (Drive, WhatsApp, e-mail…)
+          </Button>
+          <div className="mt-2 grid grid-cols-2 gap-2">
             <Button
-              variant="blue"
               icon={<Download size={17} />}
               onClick={async () => {
-                const list = withPhotos && photos.count > 0 ? await exportPhotos() : undefined;
-                downloadFile(`fittrack-sauvegarde-${stamp}.json`, stringify(buildBackupExport(plans, logs, settings, list)));
-                toast(`Sauvegarde complète téléchargée${list ? ` (avec ${list.length} photo${list.length > 1 ? 's' : ''})` : ''}.`);
+                const f = await buildBackupFile(plans, logs, settings, withPhotos);
+                downloadFile(f.filename, f.json);
+                markBackup();
+                toast(`Sauvegarde complète téléchargée${f.photos ? ` (avec ${f.photos} photo${f.photos > 1 ? 's' : ''})` : ''}.`);
               }}
             >
               Télécharger
             </Button>
-            <Button icon={<ClipboardCopy size={17} />} onClick={() => copy(stringify(buildBackupExport(plans, logs, settings)), 'Sauvegarde complète')}>
+            <Button
+              icon={<ClipboardCopy size={17} />}
+              onClick={async () => {
+                if (await copyToClipboard(stringify(buildBackupExport(plans, logs, settings)))) {
+                  markBackup();
+                  toast('Sauvegarde complète copiée (sans les photos).');
+                } else toast('Copie impossible sur ce navigateur : utilisez le téléchargement.', 'error');
+              }}
+            >
               Copier
             </Button>
           </div>
+          <p className="mt-2 text-xs text-muted">Astuce : envoyez-la vers Google Drive ou par e-mail à vous-même, pour la retrouver même si le téléphone est perdu.</p>
         </div>
       </div>
     </Card>

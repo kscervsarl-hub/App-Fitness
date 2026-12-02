@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Shuffle, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { confirm } from '../../components/Confirm';
 import { NumberCell } from '../../components/NumberCell';
@@ -8,6 +8,7 @@ import { formatRest, WEEKDAYS_FR, WEEK_ORDER } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
 import { MuscleMap } from '../../components/MuscleMap';
+import { ReplaceExercise } from './ReplaceExercise';
 import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { MUSCLE_IDS, MUSCLE_LABELS } from '../../lib/muscles';
 import type { MuscleId, MuscleTargets } from '../../lib/types';
@@ -228,6 +229,7 @@ function ExerciseRow({
   const moveExercise = useAppStore((s) => s.moveExercise);
   const deleteExercise = useAppStore((s) => s.deleteExercise);
   const up = (patch: Partial<Exercise>) => updateExercise(workoutId, ex.id, patch);
+  const [replacing, setReplacing] = useState(false);
 
   return (
     <div className="rounded-2xl border border-line bg-surface-2/60">
@@ -283,6 +285,10 @@ function ExerciseRow({
           <Field label="Notes techniques">
             {(id) => <Textarea id={id} rows={2} value={ex.notes ?? ''} placeholder="Ex. : régler le banc au cran 3" onChange={(e) => up({ notes: e.target.value || undefined })} />}
           </Field>
+          <Button size="sm" icon={<Shuffle size={15} />} onClick={() => setReplacing(true)}>
+            Remplacer par une alternative
+          </Button>
+          {replacing && <ReplaceExercise workoutId={workoutId} exercise={ex} allowSession={false} onClose={() => setReplacing(false)} />}
           <MuscleEditor exercise={ex} onChange={(muscles) => up({ muscles })} />
           <Field label="Vidéo de démonstration (optionnel)" hint="Collez un lien YouTube : il s’affichera dans la fiche de l’exercice.">
             {(id) => (

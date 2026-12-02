@@ -1,10 +1,12 @@
-import { CirclePlay, History, NotebookPen, Plus, Target, Timer, X } from 'lucide-react';
+import { CirclePlay, Flame, History, NotebookPen, Plus, Shuffle, Target, Timer, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { NumberCell } from '../../components/NumberCell';
 import { Badge, Card, CheckCircle, cx, Textarea } from '../../components/ui';
 import { summarizeSets, type LastPerformance } from '../../lib/history';
 import type { Exercise, SetLog } from '../../lib/types';
-import { suggestProgression } from '../../lib/progression';
+import { isTimed, suggestProgression } from '../../lib/progression';
+import { ReplaceExercise } from './ReplaceExercise';
+import { WarmupModal } from './WarmupModal';
 import { MuscleMap } from '../../components/MuscleMap';
 import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { ExerciseInfo } from './ExerciseInfo';
@@ -14,7 +16,12 @@ import { useTimer } from '../../store/useTimer';
 
 interface Props {
   workoutId: string;
+  /** Exercice affiché (éventuellement remplacé pour cette séance). */
   exercise: Exercise;
+  /** Exercice d'origine du programme. */
+  original: Exercise;
+  /** Vrai si l'exercice est remplacé pour cette séance seulement. */
+  substituted: boolean;
   index: number;
   entries: SetLog[] | undefined;
   last: LastPerformance | null;
@@ -24,7 +31,10 @@ interface Props {
   isLastExercise: boolean;
 }
 
-export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensureSession, isLastExercise }: Props) {
+const ACTION =
+  'inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-surface-2 px-1 text-xs font-semibold text-fg transition hover:bg-surface-3 active:scale-95 disabled:pointer-events-none disabled:opacity-35';
+
+export function ExerciseLogger({ workoutId, exercise, original, substituted, index, entries, last, ensureSession, isLastExercise }: Props) {
   const updateSet = useAppStore((s) => s.updateSet);
   const addSet = useAppStore((s) => s.addSet);
   const removeSet = useAppStore((s) => s.removeSet);
@@ -33,6 +43,9 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
   const startTimer = useTimer((s) => s.start);
   const [editingNotes, setEditingNotes] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [replaceOpen, setReplaceOpen] = useState(false);
+  const [warmupOpen, setWarmupOpen] = useState(false);
+  const substitute = useAppStore((s) => s.substituteInSession);
   const muscles = useMemo(() => exerciseMuscles(exercise), [exercise]);
 
   const planned = exercise.sets;
@@ -81,6 +94,17 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-lg font-semibold leading-snug">{exercise.name}</h3>
+          {substituted && (
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+              <span>
+                <Shuffle size={11} className="mr-1 inline" />
+                Remplace {original.name} pour cette séance
+              </span>
+              <button type="button" className="font-medium text-blue-strong underline" onClick={() => substitute(original.id, null)}>
+                Annuler
+              </button>
+            </p>
+          )}
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <Badge>
               {exercise.sets} × {target} reps
@@ -93,13 +117,7 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
             >
               <Timer size={13} /> Repos {formatRest(exercise.restSec)}
             </button>
-            <button
-              type="button"
-              onClick={() => setInfoOpen(true)}
-              className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-fg transition hover:bg-surface-3 active:scale-95"
-            >
-              <CirclePlay size={13} /> Technique
-            </button>
+
             {doneCount > 0 && (
               <Badge tone="accent">
                 {doneCount}/{rowCount}
@@ -116,7 +134,36 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
           <MuscleMap primary={muscles.primary} secondary={muscles.secondary} height={58} />
         </button>
       </div>
-      {infoOpen && <ExerciseInfo exercise={exercise} workoutId={workoutId} onClose={() => setInfoOpen(false)} />}
+      {/* Actions de l'exercice : une seule ligne, pleine largeur */}
+      <div className="mt-2 grid grid-cols-3 gap-1.5">
+        <button type="button" onClick={() => setInfoOpen(true)} className={ACTION}>
+          <CirclePlay size={14} /> Technique
+        </button>
+        <button type="button" onClick={() => setWarmupOpen(true)} className={ACTION} disabled={isTimed(exercise)}>
+          <Flame size={14} /> Échauff.
+        </button>
+        <button type="button" onClick={() => setReplaceOpen(true)} className={ACTION}>
+          <Shuffle size={14} /> Remplacer
+        </button>
+      </div>
+      {infoOpen && <ExerciseInfo exercise={exercise} workoutId={substituted ? undefined : workoutId} onClose={() => setInfoOpen(false)} />}
+      {replaceOpen && (
+        <ReplaceExercise
+          workoutId={workoutId}
+          exercise={original}
+          substitutedName={substituted ? exercise.name : undefined}
+          allowSession
+          ensureSession={ensureSession}
+          onClose={() => setReplaceOpen(false)}
+        />
+      )}
+      {warmupOpen && (
+        <WarmupModal
+          exerciseName={exercise.name}
+          initialWeight={targetFor(0).weight ?? last?.sets.reduce<number | null>((m, x) => (x.weight !== null && (m === null || x.weight > m) ? x.weight : m), null) ?? null}
+          onClose={() => setWarmupOpen(false)}
+        />
+      )}
 
       {/* Historique intelligent */}
       <div className="mt-3 flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
@@ -142,7 +189,7 @@ export function ExerciseLogger({ workoutId, exercise, index, entries, last, ensu
       )}
 
       {/* Notes techniques (persistantes, liées au plan) */}
-      {editingNotes ? (
+      {substituted ? null : editingNotes ? (
         <div className="mt-2">
           <Textarea
             autoFocus

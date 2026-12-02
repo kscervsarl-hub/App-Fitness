@@ -14,6 +14,9 @@ import { toast } from '../../store/useToast';
 import { useUI } from '../../store/useUI';
 import { PhotosTab } from './PhotosTab';
 import { WeeklyReview } from './WeeklyReview';
+import { MuscleBalance } from './MuscleBalance';
+import { PersonalRecords } from './PersonalRecords';
+import { TrainingCalendar } from './TrainingCalendar';
 
 export function ProgressPage() {
   const tab = useUI((s) => s.progressTab);
@@ -378,9 +381,12 @@ function LoadsTab() {
 
   if (!options.length) {
     return (
-      <EmptyState icon={<Dumbbell size={30} />} title="Aucune charge enregistrée">
-        Terminez une séance avec des charges saisies pour suivre la progression de vos exercices clés.
-      </EmptyState>
+      <>
+        <MuscleBalance />
+        <EmptyState icon={<Dumbbell size={30} />} title="Aucune charge enregistrée">
+          Terminez une séance avec des charges saisies pour suivre la progression de vos exercices clés.
+        </EmptyState>
+      </>
     );
   }
 
@@ -390,6 +396,8 @@ function LoadsTab() {
 
   return (
     <>
+      <MuscleBalance />
+      <PersonalRecords onSelect={(k) => setSelected(k)} selectedKey={key} />
       <Field label="Exercice">
         {(id) => (
           <Select id={id} value={key} onChange={(e) => setSelected(e.target.value)}>
@@ -496,6 +504,7 @@ function JournalTab() {
   return (
     <>
       <WeeklyReview />
+      <TrainingCalendar />
       <Segmented
         value={filter}
         onChange={(f) => {

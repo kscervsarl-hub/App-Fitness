@@ -12,6 +12,7 @@ import { MACRO_COLORS, MacroBar } from '../nutrition/MacroBar';
 import { MuscleMap } from '../../components/MuscleMap';
 import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { mergeTargets } from '../../lib/muscles';
+import { BackupReminder } from './BackupReminder';
 
 export function TodayPage() {
   const today = useToday();
@@ -24,6 +25,7 @@ export function TodayPage() {
     <>
       <Header title="Aujourd'hui" subtitle={dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)} />
       <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-4">
+        <BackupReminder today={today} />
         <PlannedWorkoutCard today={today} />
         <GaugesCard progress={progress} />
         <NutritionCard today={today} />
