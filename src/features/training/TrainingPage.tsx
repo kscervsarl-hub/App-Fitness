@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCheck, Clock, Dumbbell, Flag, ListChecks, Play, Plus, Trophy, Trash2 } from 'lucide-react';
+import { CalendarDays, CheckCheck, Clock, Dumbbell, Flag, ListChecks, Play, Plus, Trophy, Trash2, Maximize2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { confirm } from '../../components/Confirm';
 import { Header } from '../../components/Header';
@@ -12,6 +12,7 @@ import { useTimer } from '../../store/useTimer';
 import { toast } from '../../store/useToast';
 import { useUI } from '../../store/useUI';
 import { ExerciseLogger } from './ExerciseLogger';
+import { GuidedSession } from './GuidedSession';
 import { MuscleMap } from '../../components/MuscleMap';
 import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { MUSCLE_LABELS, mergeTargets } from '../../lib/muscles';
@@ -63,6 +64,7 @@ function SessionView({ onEditProgram }: { onEditProgram: () => void }) {
   const stopTimer = useTimer((s) => s.stop);
   const now = useNow();
   const [summary, setSummary] = useState<WorkoutLog | null>(null);
+  const [guided, setGuided] = useState(false);
 
   const plannedId = training.schedule[weekdayOf(today)];
   const workout =
@@ -243,13 +245,41 @@ function SessionView({ onEditProgram }: { onEditProgram: () => void }) {
               </span>
             </div>
             <ProgressBar value={totalSets ? doneSets / totalSets : 0} />
+            <Button variant="blue" block className="mt-3" icon={<Maximize2 size={18} />} onClick={() => setGuided(true)}>
+              Mode guidé
+            </Button>
           </div>
         ) : (
-          <Button variant="primary" block className="mt-4" icon={<Play size={18} />} onClick={ensureSession} disabled={!workout.exercises.length}>
-            Démarrer la séance
-          </Button>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button variant="primary" icon={<Play size={18} />} onClick={ensureSession} disabled={!workout.exercises.length}>
+              Démarrer
+            </Button>
+            <Button
+              variant="blue"
+              icon={<Maximize2 size={18} />}
+              disabled={!workout.exercises.length}
+              onClick={async () => {
+                if (await ensureSession()) setGuided(true);
+              }}
+            >
+              Mode guidé
+            </Button>
+          </div>
         )}
       </Card>
+      {guided && isActive && (
+        <GuidedSession
+          workoutName={workout.name}
+          exercises={effective}
+          last={lastByExercise}
+          ensureSession={ensureSession}
+          onClose={() => setGuided(false)}
+          onFinish={async () => {
+            await finish();
+            if (!useAppStore.getState().session.active) setGuided(false);
+          }}
+        />
+      )}
 
       {workout.exercises.length === 0 && (
         <EmptyState icon={<ListChecks size={28} />} title="Cette séance n'a pas encore d'exercice">

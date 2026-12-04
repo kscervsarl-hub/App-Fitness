@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Shuffle, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, LayoutTemplate, Pencil, Plus, Shuffle, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { confirm } from '../../components/Confirm';
 import { NumberCell } from '../../components/NumberCell';
@@ -9,6 +9,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
 import { MuscleMap } from '../../components/MuscleMap';
 import { ReplaceExercise } from './ReplaceExercise';
+import { TemplatePicker } from './TemplatePicker';
 import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { MUSCLE_IDS, MUSCLE_LABELS } from '../../lib/muscles';
 import type { MuscleId, MuscleTargets } from '../../lib/types';
@@ -24,6 +25,7 @@ export function ProgramEditor() {
   const deleteWorkout = useAppStore((s) => s.deleteWorkout);
   const [editing, setEditing] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
 
   const remove = async (id: string, name: string) => {
     const ok = await confirm({
@@ -40,10 +42,16 @@ export function ProgramEditor() {
 
   return (
     <>
-      <Button variant="blue" block size="lg" icon={<Sparkles size={20} />} onClick={() => setAiOpen(true)}>
-        Générer un programme avec l'IA
-      </Button>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="primary" icon={<LayoutTemplate size={18} />} onClick={() => setTemplatesOpen(true)}>
+          Programmes modèles
+        </Button>
+        <Button variant="blue" icon={<Sparkles size={18} />} onClick={() => setAiOpen(true)}>
+          Générer avec l'IA
+        </Button>
+      </div>
       {aiOpen && <AIGenerator kind="training" onClose={() => setAiOpen(false)} />}
+      {templatesOpen && <TemplatePicker onClose={() => setTemplatesOpen(false)} />}
 
       <Card>
         <Field label="Nom du cycle / programme" hint="Ex. : « Hypertrophie — bloc 2 ». Il est enregistré avec chaque séance terminée.">

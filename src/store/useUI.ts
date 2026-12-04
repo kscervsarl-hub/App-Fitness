@@ -18,6 +18,9 @@ interface UIState {
   /** Vrai si l'utilisateur a navigué dans l'app (le bouton retour peut alors utiliser l'historique). */
   hasInternalHistory: boolean;
   selectedWorkoutId: ID | null;
+  /** Parcours d'accueil relancé à la demande depuis les réglages. */
+  onboardingForced: boolean;
+  setOnboardingForced(v: boolean): void;
   dietTab: 'diet' | 'macros' | 'supplements';
   progressTab: 'body' | 'loads' | 'photos' | 'journal';
   navigate(route: Route): void;
@@ -33,6 +36,8 @@ export const useUI = create<UIState>((set, get) => ({
   lastTab: initial === 'settings' ? 'today' : initial,
   hasInternalHistory: false,
   selectedWorkoutId: null,
+  onboardingForced: false,
+  setOnboardingForced: (onboardingForced) => set({ onboardingForced }),
   dietTab: 'diet',
   progressTab: 'body',
   navigate: (route) => {

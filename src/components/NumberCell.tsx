@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
+import { useLayoutEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { formatNumber, parseNumberInput } from '../lib/utils';
 import { cx } from './ui';
 
@@ -20,9 +20,13 @@ export function NumberCell({
   const fmt = (v: number | null) => (v === null ? '' : formatNumber(v, decimals).replace(/\s/g, ''));
   const [text, setText] = useState(fmt(value));
   const focused = useRef(false);
+  /** Dernière valeur issue de la frappe : sert à distinguer une modification venue d'ailleurs. */
+  const typed = useRef<number | null | undefined>(undefined);
 
-  useEffect(() => {
-    if (!focused.current) setText(fmt(value));
+  useLayoutEffect(() => {
+    // Valeur changée par un autre moyen (boutons −/+, préremplissage) : on l'affiche même si le
+    // champ a le focus (sur iPhone, toucher un bouton ne retire pas le focus du champ).
+    if (!focused.current || value !== typed.current) setText(fmt(value));
   }, [value]);
 
   return (
@@ -37,12 +41,14 @@ export function NumberCell({
       }}
       onBlur={() => {
         focused.current = false;
+        typed.current = undefined;
         setText(fmt(value));
       }}
       onChange={(e) => {
         const t = e.target.value.replace(/[^\d.,]/g, '');
         setText(t);
         const n = parseNumberInput(t);
+        typed.current = n;
         if (n !== value) onCommit(n);
       }}
       className={cx(

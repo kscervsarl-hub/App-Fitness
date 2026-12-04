@@ -1,6 +1,8 @@
 import type { Habit, Logs, Plans, Session, Settings } from './types';
 import { toISODate } from './utils';
 
+export const EXAMPLE_PLAN_NAME = 'Cycle exemple — Full body';
+
 /** Habitudes proposées au départ (modifiables ou supprimables). */
 export function createDefaultHabits(createdAt: string = toISODate()): Habit[] {
   return [
@@ -33,7 +35,7 @@ export const HABIT_SUGGESTIONS: Omit<Habit, 'id' | 'createdAt'>[] = [
 export function createDefaultPlans(): Plans {
   return {
     training: {
-      name: 'Cycle exemple — Full body',
+      name: EXAMPLE_PLAN_NAME,
       workouts: [
         {
           id: 'w_full_a',

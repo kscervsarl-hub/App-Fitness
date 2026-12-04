@@ -43,6 +43,7 @@ import { daysSince } from '../../lib/training';
 import { clearPhotos, photoStats, replacePhotos } from '../../lib/photoStore';
 import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
+import { useUI } from '../../store/useUI';
 import { AICard } from './AICard';
 import { Diff, PlansPreview, SECTION_LABELS } from './PlansPreview';
 
@@ -587,6 +588,17 @@ function AboutCard() {
       </dl>
       <Button block icon={<RotateCcw size={16} />} onClick={checkUpdate} disabled={checking}>
         {checking ? 'Vérification…' : 'Rechercher une mise à jour'}
+      </Button>
+      <Button
+        block
+        variant="ghost"
+        className="mt-2 text-muted"
+        onClick={() => {
+          useAppStore.getState().updateSettings({ onboarded: false });
+          useUI.getState().setOnboardingForced(true);
+        }}
+      >
+        Revoir l’accueil (profil, programme, objectifs)
       </Button>
       <p className="mt-2 text-xs text-muted">
         Les mises à jour s’installent automatiquement à l’ouverture de l’app. Les données (plans, historique, photos, clé API) sont propres à chaque adresse : une autre adresse = une app vide.

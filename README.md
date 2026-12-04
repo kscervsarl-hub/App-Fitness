@@ -47,7 +47,12 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
 - **Hydratation** : boutons +250 ml / +500 ml (et −250 ml pour corriger), objectif personnalisable.
 - **Note du jour** : énergie et sommeil (1 à 5) + texte libre, enregistrés automatiquement.
 
+### Premier lancement
+- **Accueil en 6 étapes** : objectif, lieu d'entraînement, séances par semaine, niveau et profil (facultatif) → **programme recommandé** (ou programme sur mesure par l'IA, ou garder l'actuel) → **objectifs nutritionnels calculés** (calories, macros, eau) → choix des **habitudes**. « Passer » à tout moment ; « Revoir l'accueil » dans Réglages › À propos.
+
 ### Entraînement
+- **Programmes modèles sans IA** (Programme › Programmes modèles) : Full body 3 jours, Haut/Bas 4 jours, Push/Pull/Legs 3 jours, Maison haltères 3 jours, Poids du corps 3 jours. Détail et muscles travaillés avant de choisir ; l'ancien programme reste restaurable.
+- **Mode séance guidée** (plein écran) : un exercice à la fois, charge et répétitions en très gros (toucher le nombre pour le taper, −/+ pour ajuster), valeurs reprises de la série précédente, gros bouton « Valider la série », repos en grand compte à rebours, passage automatique à l'exercice suivant.
 - Onglet **Programme** : créer, renommer, dupliquer, réordonner et supprimer des séances ; éditer les exercices (séries, fourchette de répétitions, repos, notes) ; **planning hebdomadaire** (séance ou repos pour chaque jour).
 - Onglet **Séance** : choix de la séance, saisie **charge / répétitions / série validée** pour chaque série, ajout de séries supplémentaires.
 - **« Dernière fois : 3×10 à 40 kg »** sous chaque exercice, pour la surcharge progressive. Le lien se fait par **nom d'exercice** : il survit aux changements de cycle.

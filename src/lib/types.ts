@@ -283,6 +283,8 @@ export interface Settings {
   lastBackupAt?: string;
   /** Rappel de sauvegarde reporté jusqu'à cette date (ISO). */
   backupSnoozeUntil?: string;
+  /** Parcours d'accueil terminé (ou passé). */
+  onboarded?: boolean;
 }
 
 export interface ActiveSession {
