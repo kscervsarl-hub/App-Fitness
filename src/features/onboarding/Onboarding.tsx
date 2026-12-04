@@ -10,6 +10,7 @@ import { useAI } from '../../store/useAI';
 import { useAppStore } from '../../store/useAppStore';
 import { useUI } from '../../store/useUI';
 import { AIGenerator } from '../ai/AIGenerator';
+import { celebrate } from '../../components/Celebration';
 import { applyTemplate, TemplateCard } from '../training/TemplatePicker';
 
 type ProgramChoice = { kind: 'template'; id: string } | { kind: 'keep' } | { kind: 'ai' };
@@ -63,6 +64,7 @@ export function Onboarding() {
     }
     app.updateSettings({ onboarded: true });
     useUI.getState().setOnboardingForced(false);
+    if (apply) celebrate({ emoji: '🚀', title: 'C’est parti !', subtitle: 'Votre programme est prêt.' });
     useUI.getState().navigate('today');
   };
 

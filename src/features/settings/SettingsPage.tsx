@@ -35,7 +35,7 @@ import {
   type ImportResult,
   type PlanSection,
 } from '../../lib/importExport';
-import type { Logs, Plans, ThemeMode } from '../../lib/types';
+import type { Logs, Plans, Settings, ThemeMode } from '../../lib/types';
 import { copyToClipboard, downloadFile, formatLongDate, formatNumber, toISODate } from '../../lib/utils';
 import { storageUsageKB } from '../../store/persistence';
 import { BACKUP_REMINDER_DAYS, buildBackupFile, shareBackupFile } from '../../lib/backup';
@@ -454,8 +454,16 @@ function BackupPreview({ incoming, currentLogs }: { incoming: Extract<ImportResu
 
 // ─────────────────────────────────────────────────────── Préférences ──
 
+const ACCENTS: { value: NonNullable<Settings['accent']>; label: string; color: string }[] = [
+  { value: 'emerald', label: 'Émeraude', color: '#10b981' },
+  { value: 'blue', label: 'Bleu', color: '#3b82f6' },
+  { value: 'violet', label: 'Violet', color: '#8b5cf6' },
+  { value: 'orange', label: 'Orange', color: '#f97316' },
+];
+
 function AppearanceCard() {
   const theme = useAppStore((s) => s.settings.theme);
+  const accent = useAppStore((s) => s.settings.accent ?? 'emerald');
   const update = useAppStore((s) => s.updateSettings);
   return (
     <Card>
@@ -469,6 +477,24 @@ function AppearanceCard() {
           { value: 'system', label: <><Monitor size={16} /> Système</> },
         ]}
       />
+      <p className="mb-2 mt-4 text-sm font-medium text-muted">Couleur d’accent</p>
+      <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Couleur d’accent">
+        {ACCENTS.map((a) => (
+          <button
+            key={a.value}
+            type="button"
+            role="radio"
+            aria-checked={accent === a.value}
+            onClick={() => update({ accent: a.value })}
+            className={`flex flex-col items-center gap-1.5 rounded-xl border p-2 text-xs transition ${accent === a.value ? 'border-fg/40 bg-surface-2 font-semibold' : 'border-line hover:bg-surface-2'}`}
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full text-white" style={{ background: a.color }}>
+              {accent === a.value && '✓'}
+            </span>
+            {a.label}
+          </button>
+        ))}
+      </div>
     </Card>
   );
 }

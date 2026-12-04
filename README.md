@@ -42,7 +42,9 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
 
 ### Aujourd'hui
 - Date du jour et **séance prévue** selon le planning hebdomadaire du plan actif (ou jour de repos), avec bouton pour commencer / reprendre.
-- **Jauges circulaires** : % de repas validés, % de suppléments pris, hydratation.
+- **Ma journée** : quatre anneaux concentriques (Entraînement, Eau, Nutrition, Habitudes) et score global. Un jour de repos compte comme réussi ; la nutrition suit les calories si un objectif existe, sinon les repas cochés. Chaque ligne de la légende mène à la section correspondante.
+- **À faire maintenant** : prochaines actions selon l'heure (noter sa nuit le matin, prochain repas, eau en retard sur le rythme de la journée, habitudes restantes, suppléments, protéines en retard l'après-midi, pesée hebdomadaire, bilan IA le dimanche/lundi). Boutons rapides « Mangé », « Pris », « +250 ml ».
+- **Célébrations** (confettis) : fin de séance, nouveau record de charge 🏆, toutes les habitudes du jour faites, paliers de série (7, 14, 30, 50, 100… jours) et fin de l'accueil.
 - **Calories & macros** du jour par rapport à l'objectif (raccourci vers l'onglet Macros).
 - **Hydratation** : boutons +250 ml / +500 ml (et −250 ml pour corriger), objectif personnalisable.
 - **Note du jour** : énergie et sommeil (1 à 5) + texte libre, enregistrés automatiquement.
@@ -108,7 +110,7 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
   - **Option 1 — Mettre à jour uniquement les plans** (recommandé pour un nouveau cycle) : remplace les sections présentes (séances, repas, suppléments, hydratation — au choix via des cases à cocher) **sans toucher à l'historique**.
   - **Option 2 — Restaurer une sauvegarde complète** : remplace toutes les données.
   - **Aperçu avant application** (avant → après, nombre d'exercices reliés à l'historique), avertissements pour les corrections automatiques, et **erreurs explicites** avec le chemin exact du champ fautif (ex. `training.workouts[0].exercises[2] : « sets » doit être un nombre entre 1 et 20`).
-- Thème, options du minuteur, rechargement du plan d'exemple, effacement des données.
+- Thème, **couleur d'accent** (émeraude, bleu, violet, orange), options du minuteur, rechargement du plan d'exemple, effacement des données.
 
 ### Intelligence artificielle (facultative)
 Génère un programme d'entraînement, une diète (calories et protéines par repas, hydratation) et des suppléments **directement dans l'app**, via l'API Claude.

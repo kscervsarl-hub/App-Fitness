@@ -18,6 +18,7 @@
         var s = JSON.parse(localStorage.getItem('fittrack:settings:v1') || '{}');
         var t = s.theme === 'light' ? 'light' : s.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         document.documentElement.dataset.theme = t;
+        document.documentElement.dataset.accent = s.accent || 'emerald';
       } catch (e) {}
     </script>
   </head>

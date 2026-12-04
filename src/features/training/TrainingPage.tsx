@@ -6,13 +6,15 @@ import { Badge, Button, Card, cx, EmptyState, Modal, ProgressBar, Segmented, Tex
 import { useToday } from '../../hooks/useToday';
 import { countDoneSets, effectiveSets, findLastPerformance, workoutVolume } from '../../lib/history';
 import type { WorkoutLog } from '../../lib/types';
-import { formatNumber, normalizeName, weekdayOf, WEEKDAYS_SHORT_FR, WEEK_ORDER } from '../../lib/utils';
+import { formatNumber, weekdayOf, WEEKDAYS_SHORT_FR, WEEK_ORDER } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
 import { useTimer } from '../../store/useTimer';
 import { toast } from '../../store/useToast';
 import { useUI } from '../../store/useUI';
 import { ExerciseLogger } from './ExerciseLogger';
 import { GuidedSession } from './GuidedSession';
+import { celebrate } from '../../components/Celebration';
+import { sessionRecords } from '../../lib/training';
 import { MuscleMap } from '../../components/MuscleMap';
 import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { MUSCLE_LABELS, mergeTargets } from '../../lib/muscles';
@@ -151,6 +153,12 @@ function SessionView({ onEditProgram }: { onEditProgram: () => void }) {
     const log = finishSession();
     stopTimer();
     if (log) {
+      const recs = sessionRecords(log, useAppStore.getState().logs.workouts);
+      celebrate(
+        recs.length
+          ? { emoji: '🏆', title: recs.length > 1 ? `${recs.length} nouveaux records !` : 'Nouveau record !', subtitle: `${recs[0].name} : ${formatNumber(recs[0].weight, 2)} kg` }
+          : { emoji: '💪', title: 'Séance terminée !', subtitle: `${countDoneSets(log)} séries · bravo` },
+      );
       setSummary(log);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -333,32 +341,7 @@ function SessionView({ onEditProgram }: { onEditProgram: () => void }) {
 /** Bilan affiché après « Terminer la séance », avec détection des records. */
 function SessionSummary({ log, onClose }: { log: WorkoutLog | null; onClose: () => void }) {
   const history = useAppStore((s) => s.logs.workouts);
-  const records = useMemo(() => {
-    if (!log) return [];
-    const before = history.filter((w) => w.id !== log.id && w.completedAt < log.completedAt);
-    const out: { name: string; weight: number }[] = [];
-    for (const e of log.exercises) {
-      const weights = effectiveSets(e.sets).map((s) => s.weight).filter((w): w is number => w !== null);
-      if (!weights.length) continue;
-      const max = Math.max(...weights);
-      const key = normalizeName(e.name);
-      let prevMax = -Infinity;
-      let seen = false;
-      for (const w of before) {
-        for (const pe of w.exercises) {
-          if (normalizeName(pe.name) !== key) continue;
-          for (const s of effectiveSets(pe.sets)) {
-            if (s.weight !== null) {
-              seen = true;
-              prevMax = Math.max(prevMax, s.weight);
-            }
-          }
-        }
-      }
-      if (seen && max > prevMax) out.push({ name: e.name, weight: max });
-    }
-    return out;
-  }, [log, history]);
+  const records = useMemo(() => (log ? sessionRecords(log, history) : []), [log, history]);
 
   if (!log) return null;
   return (

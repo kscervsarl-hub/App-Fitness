@@ -22,12 +22,18 @@ export function Card({
   children,
   className,
   as: As = 'section',
+  id,
 }: {
   children: ReactNode;
   className?: string;
   as?: 'section' | 'div' | 'article' | 'li';
+  id?: string;
 }) {
-  return <As className={cx('rounded-2xl border border-line bg-surface p-4 shadow-card', className)}>{children}</As>;
+  return (
+    <As id={id} className={cx('rounded-2xl border border-line bg-surface p-4 shadow-card', className)}>
+      {children}
+    </As>
+  );
 }
 
 export function SectionTitle({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {

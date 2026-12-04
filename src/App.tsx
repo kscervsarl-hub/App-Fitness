@@ -13,6 +13,8 @@ import { Onboarding } from './features/onboarding/Onboarding';
 import { useAppStore } from './store/useAppStore';
 import { EXAMPLE_PLAN_NAME } from './lib/defaults';
 import { useEffect } from 'react';
+import { CelebrationHost } from './components/Celebration';
+import { startCelebrationWatchers } from './store/celebrations';
 import { lazy, Suspense } from 'react';
 
 // Recharts n'est chargé qu'à l'ouverture de l'onglet Progression.
@@ -26,6 +28,7 @@ export default function App() {
   // Accueil seulement pour une installation neuve : aucun historique et le programme d'exemple.
   const fresh = useAppStore((s) => s.logs.workouts.length === 0 && s.plans.training.name === EXAMPLE_PLAN_NAME);
   const showOnboarding = !onboarded && (fresh || forced);
+  useEffect(() => startCelebrationWatchers(), []);
   useEffect(() => {
     if (!onboarded && !fresh && !forced) useAppStore.getState().updateSettings({ onboarded: true });
   }, [onboarded, fresh, forced]);
@@ -47,6 +50,7 @@ export default function App() {
         <BottomNav />
       </div>
       <Toasts />
+      <CelebrationHost />
       <ConfirmHost />
       {showOnboarding && <Onboarding />}
     </div>

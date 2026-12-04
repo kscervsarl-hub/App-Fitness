@@ -1,7 +1,7 @@
-import { BedDouble, ChevronRight, Droplets, Dumbbell, Minus, Pencil, Pill, Play, Sparkles, UtensilsCrossed, Zap } from 'lucide-react';
+import { BedDouble, ChevronRight, Dumbbell, Minus, Pencil, Play, Sparkles, Zap } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Header } from '../../components/Header';
-import { Badge, Button, Card, cx, Field, Input, Modal, ProgressRing, SectionTitle, Textarea } from '../../components/ui';
+import { Badge, Button, Card, cx, Field, Input, Modal, SectionTitle, Textarea } from '../../components/ui';
 import { useToday } from '../../hooks/useToday';
 import { todayProgress } from '../../lib/history';
 import { daysBetween, formatLongDate, formatNumber, relativeDay, weekdayOf } from '../../lib/utils';
@@ -14,6 +14,7 @@ import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { mergeTargets } from '../../lib/muscles';
 import { BackupReminder } from './BackupReminder';
 import { HabitsTodayCard } from './HabitsTodayCard';
+import { DayRingsCard, NextActionsCard } from './DayOverview';
 
 export function TodayPage() {
   const today = useToday();
@@ -27,8 +28,9 @@ export function TodayPage() {
       <Header title="Aujourd'hui" subtitle={dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)} />
       <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-4">
         <BackupReminder today={today} />
+        <DayRingsCard today={today} />
         <PlannedWorkoutCard today={today} />
-        <GaugesCard progress={progress} />
+        <NextActionsCard today={today} />
         <HabitsTodayCard today={today} />
         <NutritionCard today={today} />
         <WaterCard today={today} waterMl={progress.waterMl} goal={progress.waterGoal} />
@@ -108,77 +110,6 @@ function PlannedWorkoutCard({ today }: { today: string }) {
   );
 }
 
-function GaugesCard({ progress }: { progress: ReturnType<typeof todayProgress> }) {
-  const navigate = useUI((s) => s.navigate);
-  const setDietTab = useUI((s) => s.setDietTab);
-  const pct = (a: number, b: number) => (b ? a / b : 0);
-  const items = [
-    {
-      key: 'meals',
-      label: 'Repas',
-      icon: <UtensilsCrossed size={16} />,
-      value: pct(progress.mealsDone, progress.mealsTotal),
-      detail: `${progress.mealsDone}/${progress.mealsTotal}`,
-      color: 'var(--accent)',
-      onClick: () => {
-        setDietTab('diet');
-        navigate('diet');
-      },
-    },
-    {
-      key: 'supps',
-      label: 'Suppléments',
-      icon: <Pill size={16} />,
-      value: pct(progress.suppsDone, progress.suppsTotal),
-      detail: `${progress.suppsDone}/${progress.suppsTotal}`,
-      color: 'var(--blue)',
-      onClick: () => {
-        setDietTab('supplements');
-        navigate('diet');
-      },
-    },
-    {
-      key: 'water',
-      label: 'Hydratation',
-      icon: <Droplets size={16} />,
-      value: pct(progress.waterMl, progress.waterGoal),
-      detail: `${formatNumber(progress.waterMl / 1000, 2)} L`,
-      color: 'var(--water)',
-      onClick: undefined,
-    },
-  ];
-  return (
-    <Card>
-      <SectionTitle>Objectifs du jour</SectionTitle>
-      <div className="grid grid-cols-3 gap-2">
-        {items.map((it) => {
-          const content = (
-            <>
-              <ProgressRing value={it.value} color={it.color} size={88} label={`${it.label} : ${Math.round(it.value * 100)} %`}>
-                <span className="tabular text-xl font-bold leading-none">{Math.round(Math.min(it.value, 1) * 100)}%</span>
-                <span className="tabular mt-1 text-[11px] text-muted">{it.detail}</span>
-              </ProgressRing>
-              <span className="flex items-center gap-1 whitespace-nowrap text-[13px] font-medium">
-                <span className="hidden min-[400px]:inline">{it.icon}</span>
-                {it.label}
-              </span>
-            </>
-          );
-          return it.onClick ? (
-            <button key={it.key} type="button" onClick={it.onClick} className="flex flex-col items-center gap-2 rounded-2xl py-1 transition hover:bg-surface-2">
-              {content}
-            </button>
-          ) : (
-            <div key={it.key} className="flex flex-col items-center gap-2 py-1">
-              {content}
-            </div>
-          );
-        })}
-      </div>
-    </Card>
-  );
-}
-
 function WaterCard({ today, waterMl, goal }: { today: string; waterMl: number; goal: number }) {
   const addWater = useAppStore((s) => s.addWater);
   const setWaterGoal = useAppStore((s) => s.setWaterGoal);
@@ -188,7 +119,7 @@ function WaterCard({ today, waterMl, goal }: { today: string; waterMl: number; g
   const reached = waterMl >= goal;
 
   return (
-    <Card>
+    <Card id="water-card">
       <SectionTitle
         action={
           <button

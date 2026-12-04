@@ -200,3 +200,30 @@ export function daysSince(date: string | undefined, today: ISODate): number | nu
   if (!date) return null;
   return daysBetween(toISODate(new Date(date)), today);
 }
+
+/** Records de charge battus par une séance (par rapport aux séances précédentes du même exercice). */
+export function sessionRecords(log: WorkoutLog, history: WorkoutLog[]): { name: string; weight: number }[] {
+  const before = history.filter((w) => w.id !== log.id && w.completedAt < log.completedAt);
+  const out: { name: string; weight: number }[] = [];
+  for (const e of log.exercises) {
+    const weights = effectiveSets(e.sets).map((s) => s.weight).filter((w): w is number => w !== null);
+    if (!weights.length) continue;
+    const max = Math.max(...weights);
+    const key = normalizeName(e.name);
+    let prevMax = -Infinity;
+    let seen = false;
+    for (const w of before) {
+      for (const pe of w.exercises) {
+        if (normalizeName(pe.name) !== key) continue;
+        for (const s of effectiveSets(pe.sets)) {
+          if (s.weight !== null) {
+            seen = true;
+            prevMax = Math.max(prevMax, s.weight);
+          }
+        }
+      }
+    }
+    if (seen && max > prevMax) out.push({ name: e.name, weight: max });
+  }
+  return out;
+}

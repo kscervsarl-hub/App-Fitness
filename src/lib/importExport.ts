@@ -798,6 +798,7 @@ function normalizeSettings(raw: unknown): Settings | undefined {
     barWeightKg: toNum(raw.barWeightKg) !== undefined && toNum(raw.barWeightKg)! >= 0 && toNum(raw.barWeightKg)! <= 50 ? toNum(raw.barWeightKg)! : 20,
     ...(typeof raw.lastBackupAt === 'string' ? { lastBackupAt: raw.lastBackupAt } : {}),
     onboarded: true,
+    ...(['emerald', 'blue', 'violet', 'orange'].includes(raw.accent as string) ? { accent: raw.accent as Settings['accent'] } : {}),
   };
 }
 

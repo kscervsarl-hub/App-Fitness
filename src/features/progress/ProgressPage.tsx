@@ -376,7 +376,7 @@ function LoadsTab() {
   const chartData = points.map((p) => ({ t: parseISODate(p.date).getTime(), maxWeight: p.maxWeight, est1RM: p.est1RM }));
   const series: Series[] = [
     { key: 'maxWeight', name: 'Charge max', color: 'var(--accent)', unit: 'kg' },
-    { key: 'est1RM', name: '1RM estimé', color: 'var(--blue)', unit: 'kg' },
+    { key: 'est1RM', name: '1RM estimé', color: 'var(--chart-2)', unit: 'kg' },
   ];
 
   if (!options.length) {

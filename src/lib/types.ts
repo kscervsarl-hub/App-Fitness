@@ -270,6 +270,7 @@ export interface Logs {
 // ──────────────────────────────────────────────────── Settings & session ──
 
 export type ThemeMode = 'dark' | 'light' | 'system';
+export type AccentColor = 'emerald' | 'blue' | 'violet' | 'orange';
 
 export interface Settings {
   theme: ThemeMode;
@@ -285,6 +286,8 @@ export interface Settings {
   backupSnoozeUntil?: string;
   /** Parcours d'accueil terminé (ou passé). */
   onboarded?: boolean;
+  /** Couleur d'accent de l'interface. */
+  accent?: AccentColor;
 }
 
 export interface ActiveSession {
