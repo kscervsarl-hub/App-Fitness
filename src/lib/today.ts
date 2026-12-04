@@ -1,3 +1,4 @@
+import { activityInfo, activityLabel } from './activities';
 import { effectiveSets } from './history';
 import { dayHabitsProgress, dueToday, habitValue, isHabitDone } from './habits';
 import { dayTotals, resolveTargets } from './nutrition';
@@ -26,9 +27,16 @@ export function dayRings(plans: Plans, logs: Logs, active: ActiveSession | null,
   const doneToday = logs.workouts.filter((w) => w.date === today);
   const plannedId = plans.training.schedule[weekdayOf(today)];
   const planned = plans.training.workouts.find((w) => w.id === plannedId);
+  const actsToday = logs.activities.filter((a) => a.date === today);
+  const actMin = actsToday.reduce((n, a) => n + a.durationMin, 0);
   let training: DayRing;
   if (doneToday.length) {
-    training = { key: 'training', label: 'Entraînement', value: 1, detail: doneToday.length > 1 ? `${doneToday.length} séances` : 'Séance faite', active: true };
+    const what = doneToday.length > 1 ? `${doneToday.length} séances` : 'Séance faite';
+    training = { key: 'training', label: 'Entraînement', value: 1, detail: actMin ? `${what} + ${actMin} min cardio` : what, active: true };
+  } else if (actsToday.length) {
+    const first = actsToday[0];
+    const label = actsToday.length > 1 ? `${actsToday.length} activités` : `${activityInfo(first.type).emoji} ${activityLabel(first)}`;
+    training = { key: 'training', label: 'Entraînement', value: 1, detail: `${label} · ${actMin} min`, active: true };
   } else if (active && active.date === today) {
     const w = plans.training.workouts.find((x) => x.id === active.workoutId);
     const total = w?.exercises.reduce((a, e) => a + e.sets, 0) ?? 0;

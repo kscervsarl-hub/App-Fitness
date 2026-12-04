@@ -56,6 +56,7 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
 - **Programmes modèles sans IA** (Programme › Programmes modèles) : Full body 3 jours, Haut/Bas 4 jours, Push/Pull/Legs 3 jours, Maison haltères 3 jours, Poids du corps 3 jours. Détail et muscles travaillés avant de choisir ; l'ancien programme reste restaurable.
 - **Mode séance guidée** (plein écran) : un exercice à la fois, charge et répétitions en très gros (toucher le nombre pour le taper, −/+ pour ajuster), valeurs reprises de la série précédente, gros bouton « Valider la série », repos en grand compte à rebours, passage automatique à l'exercice suivant.
 - Onglet **Programme** : créer, renommer, dupliquer, réordonner et supprimer des séances ; éditer les exercices (séries, fourchette de répétitions, repos, notes) ; **planning hebdomadaire** (séance ou repos pour chaque jour).
+- Onglet **Cardio** : course, marche, randonnée, vélo, natation, rameur, elliptique, HIIT, sport collectif, yoga… avec durée, distance, **intensité ressentie** (léger / modéré / intense), FC moyenne et note. **Allure** calculée (min/km, km/h ou min/100 m) et **calories estimées** (MET × poids × durée, avec la dernière pesée ; équation ACSM pour la course et la marche quand la distance est connue), remplaçables par la valeur de la montre. Résumé de la semaine (durée, distance, kcal) et **repère OMS de 150 min** d'activité modérée (une minute intense compte double). Les activités bouclent l'anneau Entraînement du jour, apparaissent dans le calendrier, le journal, le bilan IA et les sauvegardes.
 - Onglet **Séance** : choix de la séance, saisie **charge / répétitions / série validée** pour chaque série, ajout de séries supplémentaires.
 - **« Dernière fois : 3×10 à 40 kg »** sous chaque exercice, pour la surcharge progressive. Le lien se fait par **nom d'exercice** : il survit aux changements de cycle.
 - Colonne « Précédent » et valeurs de la dernière séance en indication ; valider une série vide reprend automatiquement ces valeurs.
@@ -135,7 +136,7 @@ Tout est sauvegardé automatiquement dans le `localStorage` du navigateur, dans 
 | Clé | Contenu | Touché par « Mettre à jour les plans » ? |
 |---|---|---|
 | `fittrack:plans:v1` | **Plans actifs** : programme et planning, repas types, suppléments, objectif d'eau | Oui |
-| `fittrack:logs:v1` | **Historique** : séances terminées (charges), journal quotidien (cases avec valeurs nutritionnelles figées, aliments ajoutés, eau, notes, écarts), mesures corporelles, bilans IA | **Non** |
+| `fittrack:logs:v1` | **Historique** : séances terminées (charges), activités cardio, journal quotidien (cases avec valeurs nutritionnelles figées, aliments ajoutés, eau, notes, écarts), mesures corporelles, bilans IA | **Non** |
 | `fittrack:settings:v1` | Préférences (thème, minuteur) | Non |
 | `fittrack:session:v1` | Brouillon de la séance en cours | Seulement si sa séance disparaît du plan |
 | `fittrack:ai:v1` | Clé API, modèle, profil de génération, compteur de dépenses (**exclu de tous les exports**) | Non |

@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCheck, Clock, Dumbbell, Flag, ListChecks, Play, Plus, Trophy, Trash2, Maximize2 } from 'lucide-react';
+import { Activity, CalendarDays, CheckCheck, Clock, Dumbbell, Flag, ListChecks, Play, Plus, Trophy, Trash2, Maximize2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { confirm } from '../../components/Confirm';
 import { Header } from '../../components/Header';
@@ -19,11 +19,13 @@ import { MuscleMap } from '../../components/MuscleMap';
 import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { MUSCLE_LABELS, mergeTargets } from '../../lib/muscles';
 import { ProgramEditor } from './ProgramEditor';
+import { CardioTab } from './CardioTab';
 
 const EMPTY_SUBS: Record<string, { name: string }> = {};
 
 export function TrainingPage() {
-  const [mode, setMode] = useState<'session' | 'program'>('session');
+  const mode = useUI((s) => s.trainingTab);
+  const setMode = useUI((s) => s.setTrainingTab);
   const planName = useAppStore((s) => s.plans.training.name);
   return (
     <>
@@ -33,11 +35,14 @@ export function TrainingPage() {
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'session', label: <><Dumbbell size={16} /> Séance</> },
-            { value: 'program', label: <><ListChecks size={16} /> Programme</> },
+            { value: 'session', label: <><Dumbbell size={16} className="hidden min-[400px]:block" /> Séance</> },
+            { value: 'cardio', label: <><Activity size={16} className="hidden min-[400px]:block" /> Cardio</> },
+            { value: 'program', label: <><ListChecks size={16} className="hidden min-[400px]:block" /> Programme</> },
           ]}
         />
-        {mode === 'session' ? <SessionView onEditProgram={() => setMode('program')} /> : <ProgramEditor />}
+        {mode === 'session' && <SessionView onEditProgram={() => setMode('program')} />}
+        {mode === 'cardio' && <CardioTab />}
+        {mode === 'program' && <ProgramEditor />}
       </main>
     </>
   );

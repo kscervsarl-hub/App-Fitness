@@ -7,13 +7,14 @@ import { Badge, Button, Card, cx, EmptyState, Field, IconButton, Input, Modal, S
 import { useToday } from '../../hooks/useToday';
 import { countDoneSets, effectiveSets, exerciseProgression, listLoggedExercises, summarizeSets, workoutVolume } from '../../lib/history';
 import { BODY_METRICS, bodyMetric } from '../../lib/body';
-import type { BodyMeasurement, BodyMetricKey, DailyLog, ISODate, WorkoutLog } from '../../lib/types';
+import type { BodyMeasurement, BodyMetricKey, DailyLog, ISODate, WorkoutLog, ActivityLog } from '../../lib/types';
 import { addDays, formatLongDate, formatNumber, formatShortDate, normalizeName, parseISODate, parseNumberInput } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
 import { toast } from '../../store/useToast';
 import { useUI } from '../../store/useUI';
 import { PhotosTab } from './PhotosTab';
 import { WeeklyReview } from './WeeklyReview';
+import { activityDetail, activityInfo, activityLabel } from '../../lib/activities';
 import { MuscleBalance } from './MuscleBalance';
 import { PersonalRecords } from './PersonalRecords';
 import { TrainingCalendar } from './TrainingCalendar';
@@ -472,6 +473,7 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 interface DayEntry {
   date: ISODate;
   workouts: WorkoutLog[];
+  activities?: ActivityLog[];
   daily?: DailyLog;
   body?: BodyMeasurement[];
 }
@@ -480,6 +482,7 @@ function JournalTab() {
   const workouts = useAppStore((s) => s.logs.workouts);
   const daily = useAppStore((s) => s.logs.daily);
   const body = useAppStore((s) => s.logs.body);
+  const activities = useAppStore((s) => s.logs.activities);
   const [filter, setFilter] = useState<JournalFilter>('all');
   const [limit, setLimit] = useState(20);
 
@@ -491,6 +494,7 @@ function JournalTab() {
       return e;
     };
     if (filter !== 'notes') for (const w of workouts) get(w.date).workouts.push(w);
+    if (filter !== 'notes') for (const a of activities) (get(a.date).activities ??= []).push(a);
     if (filter !== 'workouts') {
       for (const d of Object.values(daily)) {
         const hasNote = d.note.trim() || d.energy || d.sleep || Object.values(d.meals).some((m) => m.note);
@@ -499,7 +503,7 @@ function JournalTab() {
     }
     if (filter === 'all') for (const b of body) (get(b.date).body ??= []).push(b);
     return [...map.values()].sort((a, b) => b.date.localeCompare(a.date));
-  }, [workouts, daily, body, filter]);
+  }, [workouts, activities, daily, body, filter]);
 
   return (
     <>
@@ -513,13 +517,13 @@ function JournalTab() {
         }}
         options={[
           { value: 'all', label: 'Tout' },
-          { value: 'workouts', label: 'Séances' },
+          { value: 'workouts', label: 'Sport' },
           { value: 'notes', label: 'Notes' },
         ]}
       />
       {days.length === 0 && (
         <EmptyState icon={<NotebookPen size={30} />} title="Le journal est vide">
-          Vos séances terminées et notes du jour apparaîtront ici, de la plus récente à la plus ancienne.
+          Vos séances, activités cardio et notes du jour apparaîtront ici, de la plus récente à la plus ancienne.
         </EmptyState>
       )}
       {days.slice(0, limit).map((d) => (
@@ -528,6 +532,18 @@ function JournalTab() {
           <div className="flex flex-col gap-2">
             {d.workouts.map((w) => (
               <WorkoutEntry key={w.id} log={w} />
+            ))}
+            {d.activities?.map((a) => (
+              <Card key={a.id} className="flex items-center gap-3 py-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ring-1/15 text-xl" aria-hidden>
+                  {activityInfo(a.type).emoji}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{activityLabel(a)}</p>
+                  <p className="truncate text-xs text-muted">{activityDetail(a)}</p>
+                  {a.note && <p className="mt-1 text-sm italic text-muted">« {a.note} »</p>}
+                </div>
+              </Card>
             ))}
             {d.daily && <NoteEntry daily={d.daily} />}
             {d.body?.map((b) => (

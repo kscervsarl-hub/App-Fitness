@@ -5,6 +5,7 @@ import { createDefaultPlans, createEmptyLogs, createEmptySession } from '../lib/
 import { effectiveSets } from '../lib/history';
 import { mealSnapshot } from '../lib/nutrition';
 import type {
+  ActivityLog,
   AIReview,
   Habit,
   BodyMeasurement,
@@ -92,6 +93,10 @@ interface Actions {
   // Bilans IA
   addReview(review: AIReview): void;
   deleteReview(id: ID): void;
+  // Activités
+  addActivity(a: Omit<ActivityLog, 'id' | 'createdAt'>): ID;
+  updateActivity(id: ID, patch: Partial<Omit<ActivityLog, 'id' | 'createdAt'>>): void;
+  deleteActivity(id: ID): void;
   // Réglages, import, réinitialisation
   updateSettings(patch: Partial<Settings>): void;
   replacePlans(partial: Partial<Plans>): void;
@@ -503,6 +508,23 @@ export const useAppStore = create<Store>()(
     // ─────────────────────────────────────────────────────────── Bilans IA ──
     addReview: (review) => set((s) => void s.logs.reviews.push(review)),
     deleteReview: (id) => set((s) => void (s.logs.reviews = s.logs.reviews.filter((r) => r.id !== id))),
+
+    // ─────────────────────────────────────────────────────────── Activités ──
+    addActivity: (a) => {
+      const id = uid('act');
+      set((s) => {
+        s.logs.activities.push({ ...a, id, createdAt: new Date().toISOString() });
+        s.logs.activities.sort((x, y) => x.date.localeCompare(y.date) || x.createdAt.localeCompare(y.createdAt));
+      });
+      return id;
+    },
+    updateActivity: (id, patch) =>
+      set((s) => {
+        const a = s.logs.activities.find((x) => x.id === id);
+        if (a) Object.assign(a, patch);
+        s.logs.activities.sort((x, y) => x.date.localeCompare(y.date) || x.createdAt.localeCompare(y.createdAt));
+      }),
+    deleteActivity: (id) => set((s) => void (s.logs.activities = s.logs.activities.filter((a) => a.id !== id))),
 
     // ─────────────────────────────────────── Réglages, import, réinitialisation ──
     updateSettings: (patch) => set((s) => void Object.assign(s.settings, patch)),

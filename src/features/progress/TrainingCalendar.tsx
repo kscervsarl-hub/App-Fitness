@@ -4,6 +4,7 @@ import { Card, cx } from '../../components/ui';
 import { useToday } from '../../hooks/useToday';
 import { dayTotals } from '../../lib/nutrition';
 import { monthGrid, weeklyStreak } from '../../lib/training';
+import { activityInfo, activityLabel } from '../../lib/activities';
 import { formatLongDate, parseISODate } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -14,6 +15,12 @@ export function TrainingCalendar() {
   const today = useToday();
   const workouts = useAppStore((s) => s.logs.workouts);
   const daily = useAppStore((s) => s.logs.daily);
+  const activities = useAppStore((s) => s.logs.activities);
+  const actsByDate = useMemo(() => {
+    const m = new Map<string, typeof activities>();
+    for (const a of activities) m.set(a.date, [...(m.get(a.date) ?? []), a]);
+    return m;
+  }, [activities]);
   const t = parseISODate(today);
   const [ym, setYm] = useState({ y: t.getFullYear(), m: t.getMonth() });
   const [selected, setSelected] = useState<string | null>(null);
@@ -80,6 +87,7 @@ export function TrainingCalendar() {
         {cells.map((date, i) => {
           if (!date) return <span key={i} />;
           const sessions = byDate.get(date)?.length ?? 0;
+          const acts = actsByDate.get(date)?.length ?? 0;
           const d = daily[date];
           const tracked = !!d && (dayTotals(d).entries > 0 || Object.values(d.supplements).some((x) => x.done) || d.waterMl > 0 || !!d.note.trim());
           const future = date > today;
@@ -90,10 +98,11 @@ export function TrainingCalendar() {
               role="gridcell"
               disabled={future}
               onClick={() => setSelected(date === selected ? null : date)}
-              aria-label={`${formatLongDate(date)} : ${sessions ? `${sessions} séance${sessions > 1 ? 's' : ''}` : 'pas de séance'}${tracked ? ', journal rempli' : ''}`}
+              aria-label={`${formatLongDate(date)} : ${sessions ? `${sessions} séance${sessions > 1 ? 's' : ''}` : 'pas de séance'}${acts ? `, ${acts} activité${acts > 1 ? 's' : ''} cardio` : ''}${tracked ? ', journal rempli' : ''}`}
               className={cx(
                 'tabular relative mx-auto flex h-9 w-9 flex-col items-center justify-center rounded-full text-sm transition',
-                sessions ? 'bg-accent font-bold text-on-accent' : 'text-fg hover:bg-surface-2',
+                sessions ? 'bg-accent font-bold text-on-accent' : acts ? 'bg-ring-1/25 font-semibold text-fg' : 'text-fg hover:bg-surface-2',
+                sessions && acts ? 'ring-2 ring-ring-1/50 ring-offset-1 ring-offset-surface' : '',
                 future && 'text-muted/50',
                 date === today && !sessions && 'ring-2 ring-accent/60',
                 date === selected && 'ring-2 ring-blue',
@@ -110,13 +119,19 @@ export function TrainingCalendar() {
           <span className="h-3 w-3 rounded-full bg-accent" /> Séance
         </span>
         <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-full bg-ring-1/25" /> Cardio / activité
+        </span>
+        <span className="flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-blue" /> Journal rempli (repas, eau, note…)
         </span>
       </div>
       {selected && (
         <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-sm">
           <span className="font-semibold capitalize">{formatLongDate(selected)} : </span>
-          {sel?.length ? sel.map((w) => `${w.workoutName}${w.durationMin ? ` (${w.durationMin} min)` : ''}`).join(', ') : 'pas de séance'}
+          {[
+            ...(sel ?? []).map((w) => `${w.workoutName}${w.durationMin ? ` (${w.durationMin} min)` : ''}`),
+            ...(actsByDate.get(selected) ?? []).map((a) => `${activityInfo(a.type).emoji} ${activityLabel(a)} (${a.durationMin} min)`),
+          ].join(', ') || 'pas de séance'}
         </p>
       )}
     </Card>

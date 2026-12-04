@@ -1,4 +1,4 @@
-import { BedDouble, ChevronRight, Dumbbell, Minus, Pencil, Play, Sparkles, Zap } from 'lucide-react';
+import { Activity, BedDouble, ChevronRight, Dumbbell, Minus, Pencil, Play, Sparkles, Zap } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Header } from '../../components/Header';
 import { Badge, Button, Card, cx, Field, Input, Modal, SectionTitle, Textarea } from '../../components/ui';
@@ -14,6 +14,7 @@ import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { mergeTargets } from '../../lib/muscles';
 import { BackupReminder } from './BackupReminder';
 import { HabitsTodayCard } from './HabitsTodayCard';
+import { activityInfo, activityLabel } from '../../lib/activities';
 import { DayRingsCard, NextActionsCard } from './DayOverview';
 
 export function TodayPage() {
@@ -46,7 +47,14 @@ function PlannedWorkoutCard({ today }: { today: string }) {
   const active = useAppStore((s) => s.session.active);
   const workouts = useAppStore((s) => s.logs.workouts);
   const doneToday = useMemo(() => workouts.filter((w) => w.date === today), [workouts, today]);
+  const activities = useAppStore((s) => s.logs.activities);
+  const actsToday = useMemo(() => activities.filter((a) => a.date === today), [activities, today]);
   const navigate = useUI((s) => s.navigate);
+  const setTrainingTab = useUI((s) => s.setTrainingTab);
+  const goCardio = () => {
+    setTrainingTab('cardio');
+    navigate('training');
+  };
   const selectWorkout = useUI((s) => s.selectWorkout);
 
   const plannedId = training.schedule[weekdayOf(today)];
@@ -56,6 +64,7 @@ function PlannedWorkoutCard({ today }: { today: string }) {
 
   const go = (id: string) => {
     selectWorkout(id);
+    setTrainingTab('session');
     navigate('training');
   };
 
@@ -81,11 +90,16 @@ function PlannedWorkoutCard({ today }: { today: string }) {
         )}
       </div>
 
-      {doneToday.length > 0 && (
+      {doneToday.length + actsToday.length > 0 && (
         <div className="relative mt-3 flex flex-wrap gap-2">
           {doneToday.map((w) => (
             <Badge key={w.id} tone="accent">
               ✓ {w.workoutName} terminée{w.durationMin ? ` (${w.durationMin} min)` : ''}
+            </Badge>
+          ))}
+          {actsToday.map((a) => (
+            <Badge key={a.id} tone="accent">
+              {activityInfo(a.type).emoji} {activityLabel(a)} · {a.durationMin} min
             </Badge>
           ))}
         </div>
@@ -101,8 +115,21 @@ function PlannedWorkoutCard({ today }: { today: string }) {
             {doneToday.some((w) => w.workoutId === planned.id) ? 'Refaire la séance' : 'Commencer la séance'}
           </Button>
         ) : (
-          <Button block icon={<Dumbbell size={18} />} onClick={() => navigate('training')}>
-            Faire une séance quand même
+          <>
+            <Button block icon={<Activity size={18} />} onClick={goCardio}>
+              Activité / cardio
+            </Button>
+            <Button block icon={<Dumbbell size={18} />} onClick={() => {
+              setTrainingTab('session');
+              navigate('training');
+            }}>
+              Séance
+            </Button>
+          </>
+        )}
+        {(planned || activeWorkout) && (
+          <Button className="w-12 shrink-0 px-0" onClick={goCardio} aria-label="Ajouter une activité cardio">
+            <Activity size={18} />
           </Button>
         )}
       </div>

@@ -114,7 +114,8 @@ function ExportCard() {
             <ShieldCheck size={18} className="text-blue" /> Sauvegarde complète
           </p>
           <p className="mb-3 mt-1 text-sm text-muted">
-            Plans + tout l’historique : {logs.workouts.length} séance{logs.workouts.length > 1 ? 's' : ''}, {Object.keys(logs.daily).length} jour
+            Plans + tout l’historique : {logs.workouts.length} séance{logs.workouts.length > 1 ? 's' : ''}, {logs.activities.length} activité
+            {logs.activities.length > 1 ? 's' : ''} cardio, {Object.keys(logs.daily).length} jour
             {Object.keys(logs.daily).length > 1 ? 's' : ''} de journal, {logs.body.length} mesure{logs.body.length > 1 ? 's' : ''}, {logs.reviews.length} bilan
             {logs.reviews.length > 1 ? 's' : ''} IA.
           </p>
@@ -432,6 +433,10 @@ function BackupPreview({ incoming, currentLogs }: { incoming: Extract<ImportResu
       <p>
         <span className="text-muted">Séances : </span>
         <Diff before={String(currentLogs.workouts.length)} after={String(l.workouts.length)} />
+      </p>
+      <p>
+        <span className="text-muted">Activités cardio : </span>
+        <Diff before={String(currentLogs.activities.length)} after={String(l.activities.length)} />
       </p>
       <p>
         <span className="text-muted">Jours de journal : </span>

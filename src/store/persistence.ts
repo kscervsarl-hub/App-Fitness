@@ -52,6 +52,7 @@ export function loadLogs(): Logs {
   if (!isObj(v)) return d;
   return {
     workouts: Array.isArray(v.workouts) ? (v.workouts as Logs['workouts']) : d.workouts,
+    activities: Array.isArray(v.activities) ? (v.activities as Logs['activities']) : d.activities,
     daily: isObj(v.daily) ? (v.daily as Logs['daily']) : d.daily,
     body: Array.isArray(v.body) ? (v.body as Logs['body']) : d.body,
     reviews: Array.isArray(v.reviews) ? (v.reviews as Logs['reviews']) : d.reviews,

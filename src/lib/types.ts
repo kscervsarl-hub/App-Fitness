@@ -258,8 +258,33 @@ export interface AIReview {
   costUsd?: number;
 }
 
+export type ActivityType = 'run' | 'walk' | 'hike' | 'bike' | 'swim' | 'rowing' | 'elliptical' | 'hiit' | 'sport' | 'yoga' | 'other';
+/** 1 = léger, 2 = modéré, 3 = intense. */
+export type Intensity = 1 | 2 | 3;
+
+/** Activité cardio ou sportive (hors séance de musculation). */
+export interface ActivityLog {
+  id: ID;
+  date: ISODate;
+  type: ActivityType;
+  /** Nom libre (ex. « Foot avec les collègues »), facultatif. */
+  name?: string;
+  durationMin: number;
+  distanceKm?: number;
+  intensity: Intensity;
+  /** Fréquence cardiaque moyenne (bpm). */
+  avgHr?: number;
+  calories?: number;
+  /** Vrai si les calories viennent de l'estimation automatique. */
+  caloriesEstimated?: boolean;
+  note?: string;
+  createdAt: string;
+}
+
 export interface Logs {
   workouts: WorkoutLog[];
+  /** Cardio et autres activités. */
+  activities: ActivityLog[];
   daily: Record<ISODate, DailyLog>;
   body: BodyMeasurement[];
   reviews: AIReview[];

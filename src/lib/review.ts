@@ -1,3 +1,4 @@
+import { activityDetail, activityInfo, activityLabel, INTENSITY_LABELS, summarizeActivities } from './activities';
 import { GOAL_LABELS, LEVEL_LABELS, type AIProfile } from './ai';
 import { dayAdherence, effectiveSets, exerciseMatches, summarizeSets, workoutVolume } from './history';
 import { dayTotals, resolveTargets } from './nutrition';
@@ -40,6 +41,16 @@ export function buildWeeklyData(input: { plans: Plans; logs: Logs; profile: AIPr
     }
   }
   if (!week.length) L.push('Aucune séance enregistrée cette semaine.');
+
+  // ── Cardio et activités
+  const acts = logs.activities.filter((a) => inWeek(a.date));
+  if (acts.length) {
+    const sum = summarizeActivities(logs.activities, start, end);
+    L.push('', '## Cardio et activités', `${sum.count} activité(s), ${sum.minutes} min au total, ${sum.activeMinutes} min « actives » au sens de l'OMS (repère 150 min/semaine).`);
+    for (const a of acts) L.push(`- ${a.date} : ${activityLabel(a)} (${activityInfo(a.type).label}), ${activityDetail(a)}, intensité ${INTENSITY_LABELS[a.intensity].toLowerCase()}${a.note ? ` — note : « ${a.note.slice(0, 120)} »` : ''}`);
+  } else {
+    L.push('', '## Cardio et activités', 'Aucune activité cardio enregistrée cette semaine.');
+  }
 
   // ── Nutrition & hydratation
   const targets = resolveTargets(plans);

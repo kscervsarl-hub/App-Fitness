@@ -1,4 +1,6 @@
 import {
+  type ActivityLog,
+  type ActivityType,
   BACKUP_EXPORT_TYPE,
   DATA_VERSION,
   PLAN_EXPORT_TYPE,
@@ -31,6 +33,7 @@ import {
 import { toISODate, uid } from './utils';
 import { createDefaultHabits } from './defaults';
 import { BODY_METRIC_KEYS } from './body';
+import { ACTIVITY_TYPE_IDS } from './activities';
 import { parseMuscleId } from './muscles';
 
 // ──────────────────────────────────────────────────────────────── Export ──
@@ -600,7 +603,7 @@ function normalizeLogs(ctx: Ctx, raw: unknown): Logs | undefined {
     ctx.error('logs', 'doit être un objet { workouts, daily, body }.');
     return undefined;
   }
-  const logs: Logs = { workouts: [], daily: {}, body: [], reviews: [], habits: {} };
+  const logs: Logs = { workouts: [], activities: [], daily: {}, body: [], reviews: [], habits: {} };
 
   const wl = asArray(ctx, raw.workouts ?? [], 'logs.workouts') ?? [];
   wl.forEach((w, i) => {
@@ -698,6 +701,33 @@ function normalizeLogs(ctx: Ctx, raw: unknown): Logs | undefined {
     logs.body.push(m);
   });
 
+  const al = asArray(ctx, raw.activities ?? [], 'logs.activities') ?? [];
+  al.forEach((a, i) => {
+    const p = `logs.activities[${i}]`;
+    const duration = isObj(a) ? toNum(a.durationMin) : undefined;
+    if (!isObj(a) || typeof a.date !== 'string' || !DATE_RE.test(a.date) || duration === undefined || duration <= 0) {
+      return ctx.error(p, 'activité invalide (« date » AAAA-MM-JJ et « durationMin » obligatoires).');
+    }
+    const type = typeof a.type === 'string' && (ACTIVITY_TYPE_IDS as string[]).includes(a.type) ? (a.type as ActivityType) : 'other';
+    const intensity = toNum(a.intensity);
+    const act: ActivityLog = {
+      id: typeof a.id === 'string' ? a.id : uid('act'),
+      date: a.date,
+      type,
+      durationMin: duration,
+      intensity: intensity === 1 || intensity === 3 ? intensity : 2,
+      createdAt: typeof a.createdAt === 'string' ? a.createdAt : new Date().toISOString(),
+    };
+    if (typeof a.name === 'string' && a.name.trim()) act.name = a.name.trim();
+    if (typeof a.note === 'string' && a.note.trim()) act.note = a.note;
+    for (const k of ['distanceKm', 'avgHr', 'calories'] as const) {
+      const n = toNum(a[k]);
+      if (n !== undefined && n > 0) act[k] = n;
+    }
+    if (a.caloriesEstimated === true && act.calories !== undefined) act.caloriesEstimated = true;
+    logs.activities.push(act);
+  });
+
   if (isObj(raw.habits)) {
     for (const [date, values] of Object.entries(raw.habits)) {
       if (!DATE_RE.test(date) || !isObj(values)) continue;
@@ -730,6 +760,7 @@ function normalizeLogs(ctx: Ctx, raw: unknown): Logs | undefined {
   }
 
   logs.workouts.sort((a, b) => a.completedAt.localeCompare(b.completedAt));
+  logs.activities.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
   logs.body.sort((a, b) => a.date.localeCompare(b.date));
   return logs;
 }

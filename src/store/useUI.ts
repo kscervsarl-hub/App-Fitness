@@ -22,6 +22,8 @@ interface UIState {
   onboardingForced: boolean;
   setOnboardingForced(v: boolean): void;
   dietTab: 'diet' | 'macros' | 'supplements';
+  trainingTab: 'session' | 'cardio' | 'program';
+  setTrainingTab(t: UIState['trainingTab']): void;
   progressTab: 'body' | 'loads' | 'photos' | 'journal';
   navigate(route: Route): void;
   selectWorkout(id: ID | null): void;
@@ -39,6 +41,8 @@ export const useUI = create<UIState>((set, get) => ({
   onboardingForced: false,
   setOnboardingForced: (onboardingForced) => set({ onboardingForced }),
   dietTab: 'diet',
+  trainingTab: 'session',
+  setTrainingTab: (trainingTab) => set({ trainingTab }),
   progressTab: 'body',
   navigate: (route) => {
     if (route === get().route) return;

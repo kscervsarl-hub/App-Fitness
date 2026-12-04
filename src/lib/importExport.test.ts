@@ -4,6 +4,9 @@ import { buildBackupExport, buildPlanExport, detectImportMode, parseImport, stri
 import type { Logs } from './types';
 
 const sampleLogs: Logs = {
+  activities: [
+    { id: 'act1', date: '2026-11-21', type: 'run', durationMin: 30, distanceKm: 5, intensity: 2, calories: 300, caloriesEstimated: true, createdAt: '2026-11-21T08:00:00.000Z' },
+  ],
   workouts: [
     {
       id: 'log1',
