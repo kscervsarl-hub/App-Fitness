@@ -42,6 +42,7 @@ export function loadPlans(): Plans {
     diet: isObj(v.diet) && Array.isArray(v.diet.meals) ? (v.diet as unknown as Plans['diet']) : d.diet,
     supplements: Array.isArray(v.supplements) ? (v.supplements as Plans['supplements']) : d.supplements,
     hydration: isObj(v.hydration) && typeof v.hydration.goalMl === 'number' ? (v.hydration as Plans['hydration']) : d.hydration,
+    habits: Array.isArray(v.habits) ? (v.habits as Plans['habits']) : d.habits,
   };
 }
 
@@ -54,6 +55,7 @@ export function loadLogs(): Logs {
     daily: isObj(v.daily) ? (v.daily as Logs['daily']) : d.daily,
     body: Array.isArray(v.body) ? (v.body as Logs['body']) : d.body,
     reviews: Array.isArray(v.reviews) ? (v.reviews as Logs['reviews']) : d.reviews,
+    habits: isObj(v.habits) ? (v.habits as Logs['habits']) : d.habits,
   };
 }
 

@@ -6,6 +6,7 @@ import { effectiveSets } from '../lib/history';
 import { mealSnapshot } from '../lib/nutrition';
 import type {
   AIReview,
+  Habit,
   BodyMeasurement,
   FoodEntry,
   MacroTargets,
@@ -62,7 +63,13 @@ interface Actions {
   toggleSupplement(date: ISODate, suppId: ID): void;
   addWater(date: ISODate, ml: number): void;
   setDayNote(date: ISODate, note: string): void;
-  setDayRating(date: ISODate, key: 'energy' | 'sleep', value: number | undefined): void;
+  setDayRating(date: ISODate, key: 'energy' | 'sleep' | 'mood' | 'stress', value: number | undefined): void;
+  setSleepTimes(date: ISODate, patch: { bedTime?: string; wakeTime?: string }): void;
+  // Habitudes
+  upsertHabit(h: Omit<Habit, 'id' | 'createdAt'> & { id?: ID }): ID;
+  deleteHabit(id: ID): void;
+  moveHabit(id: ID, delta: number): void;
+  setHabitValue(date: ISODate, id: ID, value: number): void;
   // Séance en cours
   startSession(workoutId: ID): void;
   updateSet(exId: ID, index: number, patch: Partial<SetLog>, plannedSets: number): void;
@@ -335,6 +342,42 @@ export const useAppStore = create<Store>()(
         else d[key] = value;
       }),
 
+    setSleepTimes: (date, patch) =>
+      set((s) => {
+        const d = ensureDay(s, date);
+        for (const k of ['bedTime', 'wakeTime'] as const) {
+          if (!(k in patch)) continue;
+          const v = patch[k];
+          if (v) d[k] = v;
+          else delete d[k];
+        }
+      }),
+
+    // ───────────────────────────────────────────────────────── Habitudes ──
+    upsertHabit: (h) => {
+      const id = h.id ?? uid('h');
+      set((s) => {
+        const existing = s.plans.habits.find((x) => x.id === id);
+        if (existing) Object.assign(existing, h);
+        else s.plans.habits.push({ ...h, id, createdAt: toISODate() });
+      });
+      return id;
+    },
+
+    deleteHabit: (id) => set((s) => void (s.plans.habits = s.plans.habits.filter((h) => h.id !== id))),
+
+    moveHabit: (id, delta) => set((s) => void (s.plans.habits = moveById(s.plans.habits, id, delta))),
+
+    setHabitValue: (date, id, value) =>
+      set((s) => {
+        const day = (s.logs.habits[date] ??= {});
+        if (value > 0) day[id] = Math.round(value * 10) / 10;
+        else {
+          delete day[id];
+          if (!Object.keys(day).length) delete s.logs.habits[date];
+        }
+      }),
+
     // ──────────────────────────────────────────────────── Séance en cours ──
     startSession: (workoutId) =>
       set((s) => {
@@ -470,6 +513,7 @@ export const useAppStore = create<Store>()(
         if (partial.diet) s.plans.diet = partial.diet;
         if (partial.supplements) s.plans.supplements = partial.supplements;
         if (partial.hydration) s.plans.hydration = partial.hydration;
+        if (partial.habits) s.plans.habits = partial.habits;
         // Une séance en cours dont la séance a disparu du plan est abandonnée.
         const a = s.session.active;
         if (a && !s.plans.training.workouts.some((w) => w.id === a.workoutId)) s.session.active = null;

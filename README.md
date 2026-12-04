@@ -77,6 +77,14 @@ Le build utilise des chemins relatifs (`base: './'`) : le dossier `dist/` peut �
 - **Saisie manuelle** (calories calculées depuis les macros si besoin) et **ajout rapide** des aliments récents.
 - **Historique** des calories sur 14 jours avec ligne d'objectif, moyennes calories et protéines sur 7 jours.
 
+### Habitudes (style de vie)
+- **Habitudes personnalisables** : oui/non (pas d'alcool, étirements…), compteur (fruits et légumes, verres d'eau…) ou durée (marche, méditation…), chaque jour ou X jours par semaine. Cinq habitudes proposées au départ, et des idées à ajouter en un geste.
+- **Saisie en un geste** depuis l'onglet ou la carte « Habitudes du jour » de l'écran Aujourd'hui ; les habitudes hebdomadaires disparaissent de la journée une fois l'objectif de la semaine atteint.
+- **Séries** (jours ou semaines d'affilée), meilleure série, taux de réussite sur 30 jours et calendrier des 6 dernières semaines par habitude.
+- **Sommeil** : heures de coucher et de lever, durée calculée, qualité, graphique des 14 dernières nuits (zone 7–9 h).
+- **Humeur, énergie et stress** du jour.
+- Inclus dans la sauvegarde, l'import JSON (section `habits`) et le bilan hebdomadaire de l'IA.
+
 ### Progression & Notes
 - **Mesures corporelles** : poids, % de masse grasse et 9 mensurations (taille, hanches, poitrine, épaules, cou, bras, avant-bras, cuisse, mollet), à une date donnée.
 - **Graphiques interactifs** (Recharts) : évolution de chaque mesure ; mode **Comparer** jusqu'à 4 mesures en % d'évolution (unités différentes sur une même échelle) ; progression des charges par exercice (charge max + 1RM estimé), avec filtres de période.

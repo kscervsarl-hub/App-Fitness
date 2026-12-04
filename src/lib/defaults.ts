@@ -1,4 +1,30 @@
-import type { Logs, Plans, Session, Settings } from './types';
+import type { Habit, Logs, Plans, Session, Settings } from './types';
+import { toISODate } from './utils';
+
+/** Habitudes proposées au départ (modifiables ou supprimables). */
+export function createDefaultHabits(createdAt: string = toISODate()): Habit[] {
+  return [
+    { id: 'h_walk', name: 'Marcher', emoji: '🚶', kind: 'duration', target: 30, timesPerWeek: 7, createdAt },
+    { id: 'h_veggies', name: 'Fruits et légumes', emoji: '🥦', kind: 'count', target: 5, unit: 'portions', timesPerWeek: 7, createdAt },
+    { id: 'h_stretch', name: 'Étirements / mobilité', emoji: '🧘', kind: 'check', target: 1, timesPerWeek: 4, createdAt },
+    { id: 'h_screens', name: 'Pas d’écran 30 min avant de dormir', emoji: '📵', kind: 'check', target: 1, timesPerWeek: 7, createdAt },
+    { id: 'h_alcohol', name: 'Pas d’alcool', emoji: '🚫', kind: 'check', target: 1, timesPerWeek: 7, createdAt },
+  ];
+}
+
+/** Idées d'habitudes à ajouter en un geste. */
+export const HABIT_SUGGESTIONS: Omit<Habit, 'id' | 'createdAt'>[] = [
+  { name: 'Méditation', emoji: '🧠', kind: 'duration', target: 10, timesPerWeek: 7 },
+  { name: 'Lecture', emoji: '📖', kind: 'duration', target: 15, timesPerWeek: 5 },
+  { name: '10 000 pas', emoji: '👟', kind: 'check', target: 1, timesPerWeek: 7 },
+  { name: 'Coucher avant 23 h', emoji: '🌙', kind: 'check', target: 1, timesPerWeek: 7 },
+  { name: 'Lumière du jour le matin', emoji: '☀️', kind: 'duration', target: 10, timesPerWeek: 7 },
+  { name: 'Pas de sucre ajouté', emoji: '🍬', kind: 'check', target: 1, timesPerWeek: 6 },
+  { name: 'Préparer ses repas', emoji: '🥗', kind: 'check', target: 1, timesPerWeek: 2 },
+  { name: 'Cardio', emoji: '🏃', kind: 'duration', target: 30, timesPerWeek: 3 },
+  { name: 'Gratitude (3 choses)', emoji: '🙏', kind: 'check', target: 1, timesPerWeek: 7 },
+  { name: 'Verres d’eau', emoji: '💧', kind: 'count', target: 8, unit: 'verres', timesPerWeek: 7 },
+];
 
 /**
  * Exemple prérempli : 1 séance type, 3 repas et 3 suppléments.
@@ -104,11 +130,12 @@ export function createDefaultPlans(): Plans {
       { id: 's_magnesium', name: 'Magnésium bisglycinate', dosage: '2 gélules', timing: 'Avant le coucher' },
     ],
     hydration: { goalMl: 2500 },
+    habits: createDefaultHabits(),
   };
 }
 
 export function createEmptyLogs(): Logs {
-  return { workouts: [], daily: {}, body: [], reviews: [] };
+  return { workouts: [], daily: {}, body: [], reviews: [], habits: {} };
 }
 
 export function createDefaultSettings(): Settings {

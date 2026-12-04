@@ -9,6 +9,8 @@ import {
   type ExerciseLog,
   type AIReview,
   type FoodEntry,
+  type Habit,
+  type HabitKind,
   type Logs,
   type MacroTargets,
   type Meal,
@@ -26,7 +28,8 @@ import {
   type Workout,
   type WorkoutLog,
 } from './types';
-import { uid } from './utils';
+import { toISODate, uid } from './utils';
+import { createDefaultHabits } from './defaults';
 import { BODY_METRIC_KEYS } from './body';
 import { parseMuscleId } from './muscles';
 
@@ -84,8 +87,8 @@ ${stringify(buildPlanExport(plans))}
 // ──────────────────────────────────────────────────────────────── Import ──
 
 export type ImportMode = 'plans' | 'backup';
-export type PlanSection = 'training' | 'diet' | 'supplements' | 'hydration';
-export const PLAN_SECTIONS: PlanSection[] = ['training', 'diet', 'supplements', 'hydration'];
+export type PlanSection = 'training' | 'diet' | 'supplements' | 'hydration' | 'habits';
+export const PLAN_SECTIONS: PlanSection[] = ['training', 'diet', 'supplements', 'hydration', 'habits'];
 
 export interface PlansImportResult {
   ok: true;
@@ -548,6 +551,38 @@ function normalizePlanSections(ctx: Ctx, raw: Obj, path: string): Partial<Plans>
     const h = normalizeHydration(ctx, hyd, p('hydration'));
     if (h) out.hydration = h;
   }
+  const habits = pick(raw, 'habits', 'habitudes');
+  if (habits !== undefined) {
+    const h = normalizeHabits(ctx, habits, p('habits'));
+    if (h) out.habits = h;
+  }
+  return out;
+}
+
+const HABIT_KINDS: HabitKind[] = ['check', 'count', 'duration'];
+
+function normalizeHabits(ctx: Ctx, raw: unknown, path: string): Habit[] | undefined {
+  const list = asArray(ctx, raw, path);
+  if (!list) return undefined;
+  const seen = new Set<string>();
+  const out: Habit[] = [];
+  list.forEach((h, i) => {
+    const p = `${path}[${i}]`;
+    if (!isObj(h)) return ctx.error(p, 'chaque habitude doit être un objet.');
+    const kind = (HABIT_KINDS.includes(h.kind as HabitKind) ? h.kind : 'check') as HabitKind;
+    const target = kind === 'check' ? 1 : (optNumber(ctx, h, p, ['target', 'objectif'], { min: 1, max: 100000 }) ?? 1);
+    const times = optNumber(ctx, h, p, ['timesPerWeek', 'parSemaine', 'frequency'], { min: 1, max: 7 }) ?? 7;
+    out.push({
+      id: takeId(ctx, h, p, seen, 'h'),
+      name: reqString(ctx, h, p, 'name', 'nom'),
+      emoji: optString(ctx, h, p, 'emoji', 'icon') ?? '✅',
+      kind,
+      target: Math.round(target),
+      ...(optString(ctx, h, p, 'unit', 'unite') ? { unit: optString(ctx, h, p, 'unit', 'unite') } : {}),
+      timesPerWeek: Math.round(times),
+      createdAt: typeof h.createdAt === 'string' && DATE_RE.test(h.createdAt) ? h.createdAt : toISODate(),
+    });
+  });
   return out;
 }
 
@@ -565,7 +600,7 @@ function normalizeLogs(ctx: Ctx, raw: unknown): Logs | undefined {
     ctx.error('logs', 'doit être un objet { workouts, daily, body }.');
     return undefined;
   }
-  const logs: Logs = { workouts: [], daily: {}, body: [], reviews: [] };
+  const logs: Logs = { workouts: [], daily: {}, body: [], reviews: [], habits: {} };
 
   const wl = asArray(ctx, raw.workouts ?? [], 'logs.workouts') ?? [];
   wl.forEach((w, i) => {
@@ -637,10 +672,13 @@ function normalizeLogs(ctx: Ctx, raw: unknown): Logs | undefined {
         };
         const foods = normalizeFoods(d.foods);
         if (foods.length) entry.foods = foods;
-        const energy = toNum(d.energy);
-        const sleep = toNum(d.sleep);
-        if (energy !== undefined) entry.energy = energy;
-        if (sleep !== undefined) entry.sleep = sleep;
+        for (const k of ['energy', 'sleep', 'mood', 'stress'] as const) {
+          const n = toNum(d[k]);
+          if (n !== undefined) entry[k] = n;
+        }
+        for (const k of ['bedTime', 'wakeTime'] as const) {
+          if (typeof d[k] === 'string' && /^\d{2}:\d{2}$/.test(d[k] as string)) entry[k] = d[k] as string;
+        }
         logs.daily[date] = entry;
       }
     }
@@ -659,6 +697,18 @@ function normalizeLogs(ctx: Ctx, raw: unknown): Logs | undefined {
     }
     logs.body.push(m);
   });
+
+  if (isObj(raw.habits)) {
+    for (const [date, values] of Object.entries(raw.habits)) {
+      if (!DATE_RE.test(date) || !isObj(values)) continue;
+      const day: Record<string, number> = {};
+      for (const [id, v] of Object.entries(values)) {
+        const n = toNum(v);
+        if (n !== undefined && n >= 0) day[id] = n;
+      }
+      if (Object.keys(day).length) logs.habits[date] = day;
+    }
+  }
 
   const rl = Array.isArray(raw.reviews) ? raw.reviews : [];
   for (const r of rl) {
@@ -821,6 +871,7 @@ export function parseImport(text: string, mode: ImportMode): ImportResult {
       diet: partial.diet!,
       supplements: partial.supplements!,
       hydration: partial.hydration ?? { goalMl: 2500 },
+      habits: partial.habits ?? createDefaultHabits(),
     };
     return {
       ok: true,

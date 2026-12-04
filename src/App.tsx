@@ -3,6 +3,7 @@ import { ConfirmHost } from './components/Confirm';
 import { TimerBar } from './components/TimerBar';
 import { Toasts } from './components/Toasts';
 import { DietPage } from './features/diet/DietPage';
+import { HabitsPage } from './features/habits/HabitsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { TodayPage } from './features/today/TodayPage';
 import { TrainingPage } from './features/training/TrainingPage';
@@ -21,6 +22,7 @@ export default function App() {
       {route === 'today' && <TodayPage />}
       {route === 'training' && <TrainingPage />}
       {route === 'diet' && <DietPage />}
+      {route === 'habits' && <HabitsPage />}
       {route === 'progress' && (
         <Suspense fallback={<div className="p-8 text-center text-muted">Chargement…</div>}>
           <ProgressPage />

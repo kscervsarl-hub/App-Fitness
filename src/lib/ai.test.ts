@@ -168,6 +168,7 @@ describe('bilan hebdomadaire', () => {
     expect(text).toContain('2026-11-28 : 800 kcal');
     expect(text).toContain('poids 81,2 kg');
     expect(text).toContain('énergie 2/5');
+    expect(text).toContain('## Habitudes');
     expect(text).not.toContain('2026-11-20 (');
   });
 });

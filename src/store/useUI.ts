@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import type { ID } from '../lib/types';
 
-export type Tab = 'today' | 'training' | 'diet' | 'progress';
+export type Tab = 'today' | 'training' | 'diet' | 'habits' | 'progress';
 export type Route = Tab | 'settings';
 
-const ROUTES: Route[] = ['today', 'training', 'diet', 'progress', 'settings'];
+const ROUTES: Route[] = ['today', 'training', 'diet', 'habits', 'progress', 'settings'];
 
 function routeFromHash(): Route {
   const h = window.location.hash.replace(/^#\/?/, '') as Route;

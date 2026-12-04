@@ -189,6 +189,7 @@ const SECTION_NAMES: Record<PlanSection, string> = {
   diet: 'diète (diet, repas)',
   supplements: 'suppléments (supplements)',
   hydration: "objectif d'hydratation (hydration)",
+  habits: 'habitudes (habits)',
 };
 
 export function buildUserPrompt(input: PromptInput): string {
@@ -499,7 +500,7 @@ export async function analyzeMealPhoto(opts: {
 
 // ──────────────────────────────────────────────────── Bilan hebdomadaire ──
 
-export const REVIEW_PROMPT = `Tu es un coach sportif et nutritionnel bienveillant mais franc. On te donne les données d'une semaine d'un utilisateur de l'application FitTrack (séances, charges, nutrition, hydratation, poids, mesures, ressentis). Analyse-les et fais un bilan utile, concret et chiffré, en français, en tutoyant l'utilisateur.
+export const REVIEW_PROMPT = `Tu es un coach sportif et nutritionnel bienveillant mais franc. On te donne les données d'une semaine d'un utilisateur de l'application FitTrack (séances, charges, nutrition, hydratation, poids, mesures, habitudes, sommeil, humeur et ressentis). Analyse-les et fais un bilan utile, concret et chiffré, en français, en tutoyant l'utilisateur.
 
 Réponds UNIQUEMENT par un objet JSON valide, sans texte autour :
 {

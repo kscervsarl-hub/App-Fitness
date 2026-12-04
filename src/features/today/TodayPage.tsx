@@ -13,6 +13,7 @@ import { MuscleMap } from '../../components/MuscleMap';
 import { exerciseMuscles } from '../../lib/exerciseLibrary';
 import { mergeTargets } from '../../lib/muscles';
 import { BackupReminder } from './BackupReminder';
+import { HabitsTodayCard } from './HabitsTodayCard';
 
 export function TodayPage() {
   const today = useToday();
@@ -28,6 +29,7 @@ export function TodayPage() {
         <BackupReminder today={today} />
         <PlannedWorkoutCard today={today} />
         <GaugesCard progress={progress} />
+        <HabitsTodayCard today={today} />
         <NutritionCard today={today} />
         <WaterCard today={today} waterMl={progress.waterMl} goal={progress.waterGoal} />
         <DayNoteCard today={today} />

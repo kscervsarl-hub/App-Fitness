@@ -28,6 +28,7 @@ const sampleLogs: Logs = {
   },
   body: [{ id: 'b1', date: '2026-11-20', weight: 80.5 }],
   reviews: [],
+  habits: {},
 };
 
 describe('export / import aller-retour', () => {
@@ -181,5 +182,24 @@ describe('nouvelles données (macros, aliments, mesures, bilans, photos)', () =>
       expect(r.logs.reviews).toEqual([]);
       expect(r.photos).toBeUndefined();
     }
+  });
+});
+
+describe('habitudes', () => {
+  it('importe des habitudes en section de plan et restaure leurs valeurs et le sommeil', () => {
+    const r = parseImport(JSON.stringify({ habits: [{ name: 'Lecture', emoji: '📖', kind: 'duration', target: 15, timesPerWeek: 5 }, { nom: 'Pas d’alcool' }] }), 'plans');
+    expect(r.ok).toBe(true);
+    if (r.ok && r.mode === 'plans') {
+      expect(r.plans.habits).toHaveLength(2);
+      expect(r.plans.habits![0]).toMatchObject({ name: 'Lecture', kind: 'duration', target: 15, timesPerWeek: 5 });
+      expect(r.plans.habits![1]).toMatchObject({ name: 'Pas d’alcool', kind: 'check', target: 1, timesPerWeek: 7, emoji: '✅' });
+    }
+    const logs: Logs = {
+      ...sampleLogs,
+      daily: { '2026-11-20': { ...sampleLogs.daily['2026-11-20'], bedTime: '23:15', wakeTime: '07:00', mood: 4, stress: 2 } },
+      habits: { '2026-11-20': { h_walk: 35, h_stretch: 1 } },
+    };
+    const b = parseImport(stringify(buildBackupExport(createDefaultPlans(), logs, createDefaultSettings())), 'backup');
+    expect(b.ok && b.mode === 'backup' && b.logs).toEqual(logs);
   });
 });

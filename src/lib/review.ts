@@ -2,6 +2,7 @@ import { GOAL_LABELS, LEVEL_LABELS, type AIProfile } from './ai';
 import { dayAdherence, effectiveSets, exerciseMatches, summarizeSets, workoutVolume } from './history';
 import { dayTotals, resolveTargets } from './nutrition';
 import { BODY_METRICS } from './body';
+import { formatDuration, habitValue, isDaily, isHabitDone, sleepMinutes } from './habits';
 import type { ISODate, Logs, Plans } from './types';
 import { addDays, formatNumber, weekdayOf, WEEKDAYS_FR } from './utils';
 
@@ -76,16 +77,38 @@ export function buildWeeklyData(input: { plans: Plans; logs: Logs; profile: AIPr
     }
   } else L.push('Aucune mesure sur la période.');
 
-  // ── Ressentis
+  // ── Habitudes
+  if (plans.habits.length) {
+    L.push('', '## Habitudes (jours réussis sur la période)');
+    for (const h of plans.habits) {
+      let done = 0;
+      for (let i = 0; i < 7; i++) if (isHabitDone(h, habitValue(logs, addDays(start, i), h.id))) done++;
+      const goal = isDaily(h) ? 7 : h.timesPerWeek;
+      L.push(`- ${h.name} : ${done}/${goal}${h.kind === 'check' ? '' : ` (objectif ${h.target}${h.kind === 'duration' ? ' min' : h.unit ? ` ${h.unit}` : ''})`}`);
+    }
+  }
+
+  // ── Sommeil et ressentis
   const notes: string[] = [];
+  const sleeps: number[] = [];
   for (let i = 0; i < 7; i++) {
     const date = addDays(start, i);
     const d = logs.daily[date];
     if (!d) continue;
-    const parts = [d.energy && `énergie ${d.energy}/5`, d.sleep && `sommeil ${d.sleep}/5`, d.note.trim() && `« ${d.note.trim().slice(0, 200)} »`].filter(Boolean);
+    const mins = sleepMinutes(d.bedTime, d.wakeTime);
+    if (mins !== null) sleeps.push(mins);
+    const parts = [
+      mins !== null && `sommeil ${formatDuration(mins)} (${d.bedTime} → ${d.wakeTime})`,
+      d.sleep && `qualité du sommeil ${d.sleep}/5`,
+      d.energy && `énergie ${d.energy}/5`,
+      d.mood && `humeur ${d.mood}/5`,
+      d.stress && `stress ${d.stress}/5`,
+      d.note.trim() && `« ${d.note.trim().slice(0, 200)} »`,
+    ].filter(Boolean);
     if (parts.length) notes.push(`- ${date} : ${parts.join(', ')}`);
   }
-  if (notes.length) L.push('', '## Ressentis', ...notes);
+  if (sleeps.length) L.push('', `Sommeil moyen : ${formatDuration(Math.round(sleeps.reduce((a, b) => a + b, 0) / sleeps.length))} sur ${sleeps.length} nuit(s) renseignée(s).`);
+  if (notes.length) L.push('', '## Sommeil et ressentis', ...notes);
 
   // ── Suivi du bilan précédent
   const prevReview = [...logs.reviews].reverse().find((r) => r.periodEnd < end);

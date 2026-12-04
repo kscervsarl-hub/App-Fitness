@@ -116,11 +116,31 @@ export interface Supplement {
   timing: string;
 }
 
+export type HabitKind = 'check' | 'count' | 'duration';
+
+/** Habitude suivie au quotidien (style de vie). */
+export interface Habit {
+  id: ID;
+  name: string;
+  /** Petit symbole affiché devant le nom. */
+  emoji: string;
+  /** check = oui/non ; count = compteur (ex. 5 fruits) ; duration = minutes. */
+  kind: HabitKind;
+  /** Objectif du jour : 1 pour oui/non, un nombre ou des minutes sinon. */
+  target: number;
+  /** Unité affichée pour un compteur (ex. « verres »). */
+  unit?: string;
+  /** Jours visés par semaine (7 = tous les jours). */
+  timesPerWeek: number;
+  createdAt: ISODate;
+}
+
 export interface Plans {
   training: TrainingPlan;
   diet: { meals: Meal[]; targets?: MacroTargets };
   supplements: Supplement[];
   hydration: { goalMl: number };
+  habits: Habit[];
 }
 
 // ──────────────────────────────────────────────────────────────── Logs ──
@@ -199,6 +219,11 @@ export interface DailyLog {
   /** Ressentis notés de 1 à 5. */
   energy?: number;
   sleep?: number;
+  mood?: number;
+  stress?: number;
+  /** Nuit qui se termine ce matin-là : heure de coucher et de lever (HH:MM). */
+  bedTime?: string;
+  wakeTime?: string;
 }
 
 export interface BodyMeasurement {
@@ -238,6 +263,8 @@ export interface Logs {
   daily: Record<ISODate, DailyLog>;
   body: BodyMeasurement[];
   reviews: AIReview[];
+  /** Valeurs des habitudes par jour : 1/0 pour oui/non, nombre ou minutes sinon. */
+  habits: Record<ISODate, Record<ID, number>>;
 }
 
 // ──────────────────────────────────────────────────── Settings & session ──

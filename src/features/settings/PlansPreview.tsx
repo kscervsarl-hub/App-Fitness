@@ -10,6 +10,7 @@ export const SECTION_LABELS: Record<PlanSection, string> = {
   diet: 'Diète',
   supplements: 'Suppléments',
   hydration: 'Hydratation',
+  habits: 'Habitudes',
 };
 
 export function Diff({ before, after }: { before: string; after: string }) {
@@ -102,6 +103,17 @@ export function PlansPreview({
         <>
           <Diff before={count(current.supplements.length, 'supplément')} after={count(incoming.supplements.length, 'supplément')} />
           <p className="mt-1 text-xs text-muted">{incoming.supplements.map((s) => `${s.name}${s.dosage ? ` (${s.dosage})` : ''}`).join(' · ') || 'Aucun supplément'}</p>
+        </>
+      ),
+    });
+  }
+  if (incoming.habits) {
+    rows.push({
+      key: 'habits',
+      content: (
+        <>
+          <Diff before={count(current.habits.length, 'habitude')} after={count(incoming.habits.length, 'habitude')} />
+          <p className="mt-1 text-xs text-muted">{incoming.habits.map((h) => `${h.emoji} ${h.name}`).join(' · ') || 'Aucune habitude'}</p>
         </>
       ),
     });
